@@ -18,8 +18,11 @@ function parseCookieSession(): Session | null {
   if (typeof document === "undefined") return null;
   const match = document.cookie.match(/kt_display_session=([^;]+)/);
   if (!match) return null;
-  try { return JSON.parse(decodeURIComponent(match[1])); }
-  catch { return null; }
+  try {
+    const decoded = decodeURIComponent(match[1]);
+    try { return JSON.parse(decoded); }
+    catch { return JSON.parse(decodeURIComponent(decoded)); }
+  } catch { return null; }
 }
 
 /** アクティビティ項目の色（既定の並び順に対応。追加した項目はグレー） */

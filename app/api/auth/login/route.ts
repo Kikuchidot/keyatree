@@ -48,14 +48,14 @@ export async function POST(request: Request) {
     };
     response.cookies.set("kt_session", token, { ...cookieOptions, httpOnly: true });
     response.cookies.set("kt_eval_session", token, { ...cookieOptions, httpOnly: true });
-    response.cookies.set("kt_display_session", encodeURIComponent(JSON.stringify({
+    response.cookies.set("kt_display_session", JSON.stringify({
       id: account.id,
       name: account.name,
       email: account.email,
       permissionId: account.permissionId,
       permissionName: account.permissionName,
       employeeId: account.employeeId,
-    })), { ...cookieOptions, httpOnly: false });
+    }), { ...cookieOptions, httpOnly: false });
     return response;
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
