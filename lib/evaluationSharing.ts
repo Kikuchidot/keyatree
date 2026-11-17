@@ -1,6 +1,6 @@
 import type { EvaluationComputed } from "@/lib/evaluationEngine";
 import type { EvaluationNotification, EvaluationRecord } from "@/lib/evaluationStore";
-import type { EvaluationApprovalRole } from "@/lib/evaluationApproval";
+import type { EvaluationAccessRole, EvaluationApprovalRole } from "@/lib/evaluationApproval";
 
 export type FinalEvaluationResult = {
   totalScore: number;
@@ -20,8 +20,8 @@ export type SharedEvaluation = {
   sharedAt: string;
 };
 
-export function canViewEvaluationContent(role: EvaluationApprovalRole | null | undefined): boolean {
-  return role === "primary" || role === "final";
+export function canViewEvaluationContent(role: EvaluationAccessRole | null | undefined): boolean {
+  return role === "primary" || role === "final" || role === "viewer";
 }
 
 export function createFinalEvaluationResult(computed: EvaluationComputed): FinalEvaluationResult {

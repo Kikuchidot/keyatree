@@ -15,7 +15,7 @@ import {
   type EvaluationStaffInfo,
 } from "@/lib/evaluationActions";
 import { fetchMasters, masterSelectOptions } from "@/lib/mastersStore";
-import type { EvaluationApprovalRole, EvaluationApprovalStatus } from "@/lib/evaluationApproval";
+import type { EvaluationAccessRole, EvaluationApprovalStatus } from "@/lib/evaluationApproval";
 import EvaluationDetailModal from "./EvaluationDetailModal";
 import EvaluationAccessSettings from "./EvaluationAccessSettings";
 
@@ -118,7 +118,7 @@ export default function EvaluationManager({
   initialPeriodId: string | null;
   userName: string;
   currentEmployeeId: string;
-  currentRole: EvaluationApprovalRole | null;
+  currentRole: EvaluationAccessRole | null;
   initialStaff: EvaluationStaffInfo[];
   initialOrder: string[];
   primaryApprovers: EvaluationApproverInfo[];
@@ -147,6 +147,7 @@ export default function EvaluationManager({
   }, []);
 
   const currentPeriod = periods.find((period) => period.id === currentPeriodId) ?? null;
+  const readOnly = currentRole === "viewer";
   const months = useMemo(() => currentPeriod?.months ?? [], [currentPeriod]);
   const staffById = useMemo(() => new Map(initialStaff.map((staff) => [staff.id, staff])), [initialStaff]);
 
@@ -201,6 +202,7 @@ export default function EvaluationManager({
   }
 
   function handleCreatePeriod() {
+    if (readOnly) return;
     const year = Number(newYear);
     const cool = Number(newCool) as EvaluationCool;
     if (!year || year < 2020 || year > 2100) {
@@ -219,7 +221,7 @@ export default function EvaluationManager({
   }
 
   function handleGenerate() {
-    if (!currentPeriodId) return;
+    if (readOnly || !currentPeriodId) return;
     if (!confirm("承認済みの定量・定性目標シートから評価レコードを生成・取込します。\n既存レコードは未入力の月のみ補完し、手動入力済みの値は上書きしません。よろしいですか？")) return;
     startTransition(async () => {
       const res = await generateEvaluationRecordsAction(currentPeriodId);
@@ -235,6 +237,7 @@ export default function EvaluationManager({
   }
 
   function handleFinalize(record: EvaluationRecord) {
+    if (readOnly) return;
     const isPrimary = record.status === "draft";
     if (!confirm(`【${isPrimary ? "一次" : "最終"}承認確認】${record.employeeName} さんの評価を${isPrimary ? "一次" : "最終"}承認します。よろしいですか？`)) return;
     startTransition(async () => {
@@ -246,6 +249,7 @@ export default function EvaluationManager({
   }
 
   function handleShare(record: EvaluationRecord) {
+    if (readOnly) return;
     if (!confirm(`${record.employeeName} さんに確定評価と最終コメントを共有しますか？`)) return;
     startTransition(async () => {
       const res = await shareEvaluationRecordAction(record.id);
@@ -256,6 +260,7 @@ export default function EvaluationManager({
   }
 
   function handleReopen(record: EvaluationRecord) {
+    if (readOnly) return;
     if (!confirm(`${record.employeeName} さんの確定を取り消して再編集しますか？\n本人への共有は解除されます。`)) return;
     startTransition(async () => {
       const res = await reopenEvaluationRecordAction(record.id);
@@ -266,6 +271,7 @@ export default function EvaluationManager({
   }
 
   function applyOrder(next: string[]) {
+    if (readOnly) return;
     const previous = order;
     const visible = new Set(next);
     let index = 0;
@@ -311,16 +317,19 @@ export default function EvaluationManager({
               {periods.length === 0 ? <option value="">期間が未作成</option> : null}
               {periods.map((period) => <option key={period.id} value={period.id}>{period.cool ? period.label : `${period.label}（旧期間）`}</option>)}
             </select>
-            <button onClick={handleGenerate} disabled={!currentPeriodId || pending} className="bg-emerald-600 text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-emerald-700 disabled:opacity-50">評価レコード生成・取込</button>
+            {!readOnly && <button onClick={handleGenerate} disabled={!currentPeriodId || pending} className="bg-emerald-600 text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-emerald-700 disabled:opacity-50">評価レコード生成・取込</button>}
           </div>
         </div>
 
-        <EvaluationAccessSettings currentEmployeeId={currentEmployeeId} />
+        {!readOnly && <EvaluationAccessSettings currentEmployeeId={currentEmployeeId} />}
+        {readOnly && <p className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-bold text-sky-700">開発者（閲覧のみ）: 全件の評価・コメント・承認履歴を閲覧できます。変更・承認・共有・権限設定はできません。</p>}
 
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 flex items-end gap-3 flex-wrap">
-          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">対象年</label><input value={newYear} onChange={(event) => setNewYear(event.target.value)} inputMode="numeric" className="border border-gray-300 rounded-lg px-3 py-2 text-sm w-24" /></div>
-          <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">クール</label><select value={newCool} onChange={(event) => setNewCool(event.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"><option value="1">第1クール（1〜4月）</option><option value="2">第2クール（5〜8月）</option><option value="3">第3クール（9〜12月）</option></select></div>
-          <button onClick={handleCreatePeriod} disabled={pending} className="bg-slate-700 text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-slate-800 disabled:opacity-50">期間を作成</button>
+          {!readOnly ? <>
+            <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">対象年</label><input value={newYear} onChange={(event) => setNewYear(event.target.value)} inputMode="numeric" className="border border-gray-300 rounded-lg px-3 py-2 text-sm w-24" /></div>
+            <div><label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">クール</label><select value={newCool} onChange={(event) => setNewCool(event.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"><option value="1">第1クール（1〜4月）</option><option value="2">第2クール（5〜8月）</option><option value="3">第3クール（9〜12月）</option></select></div>
+            <button onClick={handleCreatePeriod} disabled={pending} className="bg-slate-700 text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-slate-800 disabled:opacity-50">期間を作成</button>
+          </> : null}
           <div className="flex-1" />
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="名前・チームで検索" className="border border-gray-300 rounded-lg px-3 py-2 text-sm w-56" />
           <button type="button" onClick={() => { setFilters(EMPTY_FILTERS); setSearch(""); }} className="border border-gray-300 rounded-lg px-3 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50">検索・フィルターをクリア</button>
@@ -328,9 +337,9 @@ export default function EvaluationManager({
 
         {message ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm rounded-lg px-4 py-3">{message}</div> : null}
 
-        {!currentPeriodId ? <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 text-center text-sm text-gray-500">まず「期間を作成」から評価対象のクールを作成してください。</div> : orderedRows.length === 0 ? <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 text-center text-sm text-gray-500">この期間の評価レコードはまだありません。「評価レコード生成」でスタッフ全員分を作成できます。</div> : (
+        {!currentPeriodId ? <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 text-center text-sm text-gray-500">{readOnly ? "閲覧できる評価期間はまだありません。" : "まず「期間を作成」から評価対象のクールを作成してください。"}</div> : orderedRows.length === 0 ? <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 text-center text-sm text-gray-500">{readOnly ? "この期間の評価レコードはまだありません。" : "この期間の評価レコードはまだありません。「評価レコード生成」でスタッフ全員分を作成できます。"}</div> : (
           <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-3"><h2 className="text-sm font-black text-gray-800">評価対象者一覧</h2><span className="text-[11px] text-gray-400">行をドラッグして並び替えできます（順序は保存されます）</span><div className="flex-1" /><span className="text-xs text-gray-500 font-bold">{rows.length} / {orderedRows.length}名を表示</span></div>
+            <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-3"><h2 className="text-sm font-black text-gray-800">評価対象者一覧</h2>{!readOnly && <span className="text-[11px] text-gray-400">行をドラッグして並び替えできます（順序は保存されます）</span>}<div className="flex-1" /><span className="text-xs text-gray-500 font-bold">{rows.length} / {orderedRows.length}名を表示</span></div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -347,8 +356,8 @@ export default function EvaluationManager({
                     const position = orderedRows.findIndex((row) => row.record.employeeId === record.employeeId);
                     const approverStatus = record.status === "draft" ? "未承認" : record.status === "primary_approved" ? "一次承認済み" : "最終承認済み";
                     return (
-                      <tr key={record.id} draggable onDragStart={(event) => { setDragId(record.employeeId); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", record.employeeId); }} onDragEnd={() => { setDragId(null); setDragOverId(null); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDragOverId(record.employeeId); }} onDragLeave={() => setDragOverId((current) => current === record.employeeId ? null : current)} onDrop={(event) => { event.preventDefault(); const dropped = dragId || event.dataTransfer.getData("text/plain"); setDragId(null); setDragOverId(null); if (dropped) moveTo(dropped, record.employeeId); }} className={`border-b border-gray-100 hover:bg-slate-50 cursor-grab active:cursor-grabbing ${dragId === record.employeeId ? "opacity-40" : ""} ${dragOverId === record.employeeId && dragId !== record.employeeId ? "border-t-2 border-t-emerald-500" : ""}`}>
-                        <td className="px-4 py-3 font-bold text-gray-800"><div className="flex items-center gap-2 min-w-48"><div className="flex flex-col"><button type="button" aria-label={`${record.employeeName}を上に移動`} disabled={position <= 0 || pending} onClick={() => move(record.employeeId, -1)} className="text-[10px] text-gray-400 hover:text-emerald-600 disabled:opacity-20">▲</button><button type="button" aria-label={`${record.employeeName}を下に移動`} disabled={position < 0 || position >= orderedRows.length - 1 || pending} onClick={() => move(record.employeeId, 1)} className="text-[10px] text-gray-400 hover:text-emerald-600 disabled:opacity-20">▼</button></div><span className="text-gray-300 select-none" aria-hidden="true">⠿</span><Avatar name={record.employeeName} photo={staff?.photo} size="w-10 h-10" /><span>{record.employeeName}</span></div></td>
+                      <tr key={record.id} draggable={!readOnly} onDragStart={(event) => { if (readOnly) return; setDragId(record.employeeId); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", record.employeeId); }} onDragEnd={() => { setDragId(null); setDragOverId(null); }} onDragOver={(event) => { if (readOnly) return; event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDragOverId(record.employeeId); }} onDragLeave={() => setDragOverId((current) => current === record.employeeId ? null : current)} onDrop={(event) => { if (readOnly) return; event.preventDefault(); const dropped = dragId || event.dataTransfer.getData("text/plain"); setDragId(null); setDragOverId(null); if (dropped) moveTo(dropped, record.employeeId); }} className={`border-b border-gray-100 hover:bg-slate-50 ${readOnly ? "" : "cursor-grab active:cursor-grabbing"} ${dragId === record.employeeId ? "opacity-40" : ""} ${dragOverId === record.employeeId && dragId !== record.employeeId ? "border-t-2 border-t-emerald-500" : ""}`}>
+                        <td className="px-4 py-3 font-bold text-gray-800"><div className="flex items-center gap-2 min-w-48">{!readOnly && <><div className="flex flex-col"><button type="button" aria-label={`${record.employeeName}を上に移動`} disabled={position <= 0 || pending} onClick={() => move(record.employeeId, -1)} className="text-[10px] text-gray-400 hover:text-emerald-600 disabled:opacity-20">▲</button><button type="button" aria-label={`${record.employeeName}を下に移動`} disabled={position < 0 || position >= orderedRows.length - 1 || pending} onClick={() => move(record.employeeId, 1)} className="text-[10px] text-gray-400 hover:text-emerald-600 disabled:opacity-20">▼</button></div><span className="text-gray-300 select-none" aria-hidden="true">⠿</span></>}<Avatar name={record.employeeName} photo={staff?.photo} size="w-10 h-10" /><span>{record.employeeName}</span></div></td>
                         <td className="px-3 py-3 text-gray-600 whitespace-nowrap">{staff?.employmentType || "未設定"}</td><td className="px-3 py-3 text-gray-600">{record.teamLabel}</td><td className="px-3 py-3 text-gray-600">{record.stageGrade}</td>
                         <td className="px-3 py-3 text-center"><span className={`inline-block text-xs font-black px-2 py-1 rounded-full border ${RANK_STYLES[(record.currentRank || "B").toUpperCase()] || RANK_STYLES.B}`}>{record.currentRank || "B"}</span></td>
                         <td className="px-3 py-3"><ApproverCell people={primaryApprovers} status={record.status} stage="primary" /></td>

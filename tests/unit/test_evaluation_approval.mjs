@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_EVALUATION_ACCESS,
+  canEditEvaluationContent,
+  canReadEvaluationContent,
   nextEvaluationApprovalStatus,
   normalizeEvaluationAccess,
 } from "../../lib/evaluationApproval.ts";
@@ -49,6 +51,16 @@ test("the three initial users have only their designated approval capability", (
   }
   assert.equal(nextEvaluationApprovalStatus("draft", null), null);
   assert.equal(nextEvaluationApprovalStatus("primary_approved", null), null);
+});
+
+test("the developer viewer has read-only access without approval authority", () => {
+  const member = DEFAULT_EVALUATION_ACCESS.find((entry) => entry.employeeId === "s_dev_tomo");
+  assert.deepEqual(member, { employeeId: "s_dev_tomo", role: "viewer" });
+  assert.equal(canReadEvaluationContent(member?.role), true);
+  assert.equal(canEditEvaluationContent(member?.role), false);
+  assert.equal(nextEvaluationApprovalStatus("draft", member?.role), null);
+  assert.equal(nextEvaluationApprovalStatus("primary_approved", member?.role), null);
+  assert.deepEqual(normalizeEvaluationAccess([member]), [member]);
 });
 
 test("malformed, duplicate, and unrecognized permissions fail closed", () => {

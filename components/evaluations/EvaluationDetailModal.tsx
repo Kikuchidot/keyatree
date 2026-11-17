@@ -4,13 +4,17 @@ import { useState } from "react";
 import type { EvaluationRecord, MonthlyTargetResult } from "@/lib/evaluationStore";
 import { computeEvaluation } from "@/lib/evaluationEngine";
 import { saveEvaluationRecordAction } from "@/lib/evaluationActions";
-import { nextEvaluationApprovalStatus, type EvaluationApprovalRole } from "@/lib/evaluationApproval";
+import { nextEvaluationApprovalStatus, type EvaluationAccessRole } from "@/lib/evaluationApproval";
 import { QUALITATIVE_ITEM_LABELS } from "@/lib/evaluationConfig";
 
 type MonthlyKind = "companyMonthly" | "personalMonthly" | "teamMonthly";
 
 function numberValue(entry: MonthlyTargetResult | undefined, field: "target" | "result") {
   return entry?.[field] ?? "";
+}
+
+function formatHistoryDate(value: string) {
+  return new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tokyo" }).format(new Date(value));
 }
 
 export default function EvaluationDetailModal({
@@ -28,7 +32,7 @@ export default function EvaluationDetailModal({
   record: EvaluationRecord;
   months: string[];
   rankOptions: { value: string; label: string }[];
-  currentRole: EvaluationApprovalRole | null;
+  currentRole: EvaluationAccessRole | null;
   onClose: () => void;
   onSaved: (record: EvaluationRecord) => void;
   onFinalize: (record: EvaluationRecord) => void;
@@ -42,8 +46,9 @@ export default function EvaluationDetailModal({
   const confirmed = draft.status === "confirmed";
 
   const computed = computeEvaluation(draft, months);
-  const readOnly = confirmed;
-  const canApprove = nextEvaluationApprovalStatus(draft.status, currentRole) !== null;
+  const canEdit = currentRole === "primary" || currentRole === "final";
+  const readOnly = confirmed || !canEdit;
+  const canApprove = canEdit && nextEvaluationApprovalStatus(draft.status, currentRole) !== null;
 
   function updateMonthly(kind: MonthlyKind, month: string, field: "target" | "result", value: string) {
     const num = value === "" ? 0 : Number(value);
@@ -91,6 +96,7 @@ export default function EvaluationDetailModal({
   }
 
   async function handleSave() {
+    if (readOnly) return;
     setSaving(true);
     setMessage(null);
     try {
@@ -122,7 +128,7 @@ export default function EvaluationDetailModal({
               <span className="font-black text-violet-700">{computed.rank.rank}</span> / 号俸 {draft.currentGokyu} →{" "}
               <span className="font-bold text-slate-700">{computed.newGokyu}</span>
               {readOnly ? (
-                <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">確定済み</span>
+                <span className={`ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full border ${confirmed ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-sky-100 text-sky-700 border-sky-200"}`}>{confirmed ? "確定済み" : "閲覧専用"}</span>
               ) : null}
             </p>
           </div>
@@ -266,11 +272,23 @@ export default function EvaluationDetailModal({
               <p className="text-xs text-gray-400 flex-1">①現状基本給 {draft.currentSalary.toLocaleString()} → ② {computed.resultSalary.toLocaleString()} → ③ {computed.finalSalary.toLocaleString()}</p>
             </div>
           </section>
+
+          <section className="space-y-3">
+            <h3 className="text-sm font-black text-gray-800 border-l-4 border-slate-500 pl-2">承認・共有履歴</h3>
+            <ul className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600 space-y-2">
+              <li>評価レコード作成: {formatHistoryDate(draft.createdAt)}</li>
+              {draft.primaryApprovedAt ? <li>一次承認: {formatHistoryDate(draft.primaryApprovedAt)} / {draft.primaryApprovedBy || "承認者未記録"}</li> : null}
+              {draft.returnedAt ? <li>差し戻し: {formatHistoryDate(draft.returnedAt)} / {draft.returnedBy || "操作者未記録"}</li> : null}
+              {draft.confirmedAt ? <li>最終承認: {formatHistoryDate(draft.confirmedAt)} / {draft.confirmedBy || "承認者未記録"}</li> : null}
+              {draft.sharedAt ? <li>本人共有: {formatHistoryDate(draft.sharedAt)} / {draft.sharedBy || "操作者未記録"}</li> : null}
+              <li>最終更新: {formatHistoryDate(draft.updatedAt)}</li>
+            </ul>
+          </section>
         </div>
 
         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-200 bg-gray-50 rounded-b-2xl">
           <button onClick={onClose} className="text-sm font-bold px-4 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100">閉じる</button>
-          {confirmed ? (
+          {!canEdit ? <span className="text-xs font-bold text-sky-700">開発者（閲覧のみ）のため、変更・承認・共有はできません</span> : confirmed ? (
             <>
               <span className={`text-xs font-bold px-3 py-2 rounded-lg ${draft.sharedAt ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>{draft.sharedAt ? "本人に共有済み" : "本人未共有"}</span>
               {currentRole === "final" ? (

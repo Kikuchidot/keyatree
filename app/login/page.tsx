@@ -72,8 +72,8 @@ function LoginPageContent() {
       const account = data.account;
       // セッションCookieはサーバーが署名して発行する。
 
-      // ログイン後は必ず本人のマイページを開く（未紐付けの場合のみ redirect 先へ）
-      const myPage = account.employeeId ? "/mypage" : redirectTo;
+      // ログイン後は従来どおり本人のスタッフ詳細マイページを開く。
+      const myPage = account.employeeId ? `/employees/${encodeURIComponent(account.employeeId)}` : redirectTo;
       router.push(myPage);
     } catch {
       setFormError("通信エラーが発生しました。時間をおいて再度お試しください");

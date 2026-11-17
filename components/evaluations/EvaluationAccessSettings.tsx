@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { getEvaluationAccessSettingsAction, saveEvaluationAccessSettingsAction } from "@/lib/evaluationActions";
-import type { EvaluationAccessMember, EvaluationApprovalRole } from "@/lib/evaluationApproval";
+import type { EvaluationAccessMember, EvaluationAccessRole } from "@/lib/evaluationApproval";
 
-const ROLE_LABELS: Record<"none" | EvaluationApprovalRole, string> = {
+const ROLE_LABELS: Record<"none" | EvaluationAccessRole, string> = {
   none: "承認なし",
   primary: "一次承認者",
   final: "最終承認者",
+  viewer: "開発者（閲覧のみ）",
 };
 
 export default function EvaluationAccessSettings({ currentEmployeeId }: { currentEmployeeId: string }) {
@@ -31,7 +32,7 @@ export default function EvaluationAccessSettings({ currentEmployeeId }: { curren
     });
   }
 
-  function updateMember(employeeId: string, checked: boolean, role: EvaluationApprovalRole | null = null) {
+  function updateMember(employeeId: string, checked: boolean, role: EvaluationAccessRole | null = null) {
     setMembers((previous) => {
       const existing = previous.find((member) => member.employeeId === employeeId);
       if (!checked) return previous.filter((member) => member.employeeId !== employeeId);
@@ -59,7 +60,7 @@ export default function EvaluationAccessSettings({ currentEmployeeId }: { curren
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-bold text-gray-800">人事評価のアクセス権限</h2>
-          <p className="text-xs text-gray-500 mt-1">一次承認者・最終承認者のみが評価を閲覧・編集できます。「承認なし」は評価を閲覧できません。</p>
+          <p className="text-xs text-gray-500 mt-1">一次・最終承認者は評価を編集できます。開発者（閲覧のみ）は全件の閲覧だけ可能です。「承認なし」は閲覧できません。</p>
         </div>
         <button type="button" onClick={() => open ? setOpen(false) : load()} className="border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold text-gray-700">
           {open ? "閉じる" : "権限を設定"}
@@ -77,7 +78,7 @@ export default function EvaluationAccessSettings({ currentEmployeeId }: { curren
                     <input type="checkbox" checked={Boolean(access)} disabled={pending || member.employeeId === currentEmployeeId} onChange={(event) => updateMember(member.employeeId, event.target.checked, access?.role ?? null)} />
                     {member.name}{member.employeeId === currentEmployeeId && <span className="text-xs text-gray-400">（ご自身）</span>}
                   </label>
-                  <select aria-label={`${member.name}の承認役割`} value={access?.role ?? "none"} disabled={pending || !access} onChange={(event) => updateMember(member.employeeId, true, event.target.value === "none" ? null : event.target.value as EvaluationApprovalRole)} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white disabled:bg-gray-50 disabled:text-gray-400">
+                  <select aria-label={`${member.name}の承認役割`} value={access?.role ?? "none"} disabled={pending || !access} onChange={(event) => updateMember(member.employeeId, true, event.target.value === "none" ? null : event.target.value as EvaluationAccessRole)} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white disabled:bg-gray-50 disabled:text-gray-400">
                     {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </div>

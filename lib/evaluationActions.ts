@@ -21,12 +21,14 @@ import { getEvaluationAccess, saveEvaluationAccess } from "@/lib/evaluationAcces
 import {
   normalizeEvaluationAccess,
   nextEvaluationApprovalStatus,
+  canReadEvaluationContent,
+  canEditEvaluationContent,
   type EvaluationAccessMember,
+  type EvaluationAccessRole,
   type EvaluationApprovalRole,
 } from "@/lib/evaluationApproval";
 import { periodFromTitle } from "@/lib/goalAccess";
 import {
-  canViewEvaluationContent,
   createEvaluationShareNotification,
   createFinalEvaluationResult,
   shareableEvaluationRecord,
@@ -43,29 +45,41 @@ import {
 
 export async function isEvaluationAdmin(): Promise<boolean> {
   const session = await getEvaluationAccessSession();
-  return canViewEvaluationContent(session?.role);
+  return canReadEvaluationContent(session?.role);
 }
 
 export async function assertEvaluationAdmin(): Promise<
-  | { ok: true; session: { name: string; employeeId: string; role: EvaluationApprovalRole | null } }
+  | { ok: true; session: { name: string; employeeId: string; role: EvaluationAccessRole | null } }
   | { ok: false; message: string }
 > {
   const session = await getEvaluationAccessSession();
-  if (!session || !canViewEvaluationContent(session.role)) {
-    return { ok: false, message: "評価内容を閲覧できるのは一次承認者・最終承認者のみです。" };
+  if (!session || !canReadEvaluationContent(session.role)) {
+    return { ok: false, message: "評価内容を閲覧できるのは承認者・開発者（閲覧のみ）のみです。" };
   }
   return { ok: true, session };
 }
 
-export async function getEvaluationAccessSettingsAction() {
+async function assertEvaluationEditor(): Promise<
+  | { ok: true; session: { name: string; employeeId: string; role: EvaluationApprovalRole } }
+  | { ok: false; message: string }
+> {
   const auth = await assertEvaluationAdmin();
+  if (!auth.ok) return auth;
+  if (!canEditEvaluationContent(auth.session.role)) {
+    return { ok: false, message: "開発者（閲覧のみ）は評価の変更・承認・共有・権限設定を実行できません。" };
+  }
+  return { ok: true, session: { ...auth.session, role: auth.session.role } };
+}
+
+export async function getEvaluationAccessSettingsAction() {
+  const auth = await assertEvaluationEditor();
   if (!auth.ok) return auth;
   const [members, staff] = await Promise.all([getEvaluationAccess(), listStaff()]);
   return { ok: true as const, members, staff: staff.map(({ id, name }) => ({ id, name })) };
 }
 
 export async function saveEvaluationAccessSettingsAction(input: EvaluationAccessMember[]) {
-  const auth = await assertEvaluationAdmin();
+  const auth = await assertEvaluationEditor();
   if (!auth.ok) return auth;
   let members: EvaluationAccessMember[];
   try {
@@ -103,7 +117,7 @@ export async function createEvaluationPeriodAction(
 ): Promise<
   { ok: true; period: EvaluationPeriod } | { ok: false; message: string }
 > {
-  const auth = await assertEvaluationAdmin();
+  const auth = await assertEvaluationEditor();
   if (!auth.ok) return auth;
   if (!Number.isInteger(year) || year < 2020 || year > 2100 || ![1, 2, 3].includes(cool)) {
     return { ok: false, message: "対象年・クールを正しく選択してください" };
@@ -120,7 +134,7 @@ export async function listEvaluationPeriodsAction(): Promise<EvaluationPeriod[]>
 }
 
 export async function saveEvaluationRosterOrderAction(orderedIds: string[]) {
-  const auth = await assertEvaluationAdmin();
+  const auth = await assertEvaluationEditor();
   if (!auth.ok) return auth;
   const staff = await listStaff();
   const validIds = new Set(staff.map((member) => member.id));
@@ -159,7 +173,8 @@ function firstNumber(...values: (string | undefined)[]): number {
 export async function getEvaluationRecordsAction(
   periodId?: string
 ): Promise<EvaluationRecord[]> {
-  if (!(await isEvaluationAdmin())) return [];
+  const auth = await assertEvaluationAdmin();
+  if (!auth.ok) return [];
   const records = await listEvaluationRecords(periodId);
   // スタッフマスター由来の情報（名前・グレード・チーム・現状ランク）を常に最新化する
   const staff = await listStaff();
@@ -188,7 +203,7 @@ export async function getEvaluationRecordsAction(
       dirty.push(r);
     }
   }
-  if (dirty.length > 0) {
+  if (dirty.length > 0 && canEditEvaluationContent(auth.session.role)) {
     await Promise.all(dirty.map((r) => saveEvaluationRecord(r)));
   }
   return records;
@@ -206,7 +221,7 @@ export async function generateEvaluationRecordsAction(
 ): Promise<
   { ok: true; created: number; updated: number } | { ok: false; message: string }
 > {
-  const auth = await assertEvaluationAdmin();
+  const auth = await assertEvaluationEditor();
   if (!auth.ok) return auth;
 
   const period = await getEvaluationPeriod(periodId);
@@ -417,7 +432,7 @@ export async function generateEvaluationRecordsAction(
 export async function saveEvaluationRecordAction(
   record: EvaluationRecord
 ): Promise<{ ok: true; record: EvaluationRecord } | { ok: false; message: string }> {
-  const auth = await assertEvaluationAdmin();
+  const auth = await assertEvaluationEditor();
   if (!auth.ok) return auth;
 
   const existing = await getEvaluationRecord(record.id);
@@ -473,7 +488,7 @@ export async function finalizeEvaluationRecordAction(
   recordId: string,
   finalComment = "",
 ): Promise<{ ok: true; record: EvaluationRecord } | { ok: false; message: string }> {
-  const auth = await assertEvaluationAdmin();
+  const auth = await assertEvaluationEditor();
   if (!auth.ok) return auth;
 
   const existing = await getEvaluationRecord(recordId);
@@ -537,7 +552,7 @@ export async function finalizeEvaluationRecordAction(
 export async function shareEvaluationRecordAction(
   recordId: string,
 ): Promise<{ ok: true; record: EvaluationRecord } | { ok: false; message: string }> {
-  const auth = await assertEvaluationAdmin();
+  const auth = await assertEvaluationEditor();
   if (!auth.ok) return auth;
   if (auth.session.role !== "final") return { ok: false, message: "最終承認者のみ本人に共有できます" };
   const existing = await getEvaluationRecord(recordId);
@@ -574,7 +589,7 @@ export async function shareEvaluationRecordAction(
 export async function reopenEvaluationRecordAction(
   recordId: string
 ): Promise<{ ok: true; record: EvaluationRecord } | { ok: false; message: string }> {
-  const auth = await assertEvaluationAdmin();
+  const auth = await assertEvaluationEditor();
   if (!auth.ok) return auth;
   if (auth.session.role !== "final") return { ok: false, message: "最終承認者のみ確定を取り消せます" };
 

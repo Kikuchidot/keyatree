@@ -40,9 +40,10 @@ function finalResult() {
   });
 }
 
-test("only explicit approval roles may view evaluation content", () => {
+test("approvers and the developer viewer may view evaluation content", () => {
   assert.equal(canViewEvaluationContent("primary"), true);
   assert.equal(canViewEvaluationContent("final"), true);
+  assert.equal(canViewEvaluationContent("viewer"), true);
   assert.equal(canViewEvaluationContent(null), false);
   assert.equal(canViewEvaluationContent(undefined), false);
 });
@@ -57,6 +58,7 @@ test("an employee cannot view a draft or an unshared final evaluation", () => {
 test("only the final approver can share a confirmed evaluation", () => {
   const record = { ...draftRecord(), status: "confirmed", finalResult: finalResult() };
   assert.throws(() => shareableEvaluationRecord(record, "primary", "一次", "2026-11-01T00:00:00.000Z"));
+  assert.throws(() => shareableEvaluationRecord(record, "viewer", "閲覧", "2026-11-01T00:00:00.000Z"));
   assert.throws(() => shareableEvaluationRecord({ ...record, status: "primary_approved" }, "final", "最終", "2026-11-01T00:00:00.000Z"));
   assert.equal(shareableEvaluationRecord(record, "final", "最終", "2026-11-01T00:00:00.000Z").sharedAt, "2026-11-01T00:00:00.000Z");
 });
