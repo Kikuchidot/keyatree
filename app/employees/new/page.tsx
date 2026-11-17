@@ -108,7 +108,7 @@ export default function NewEmployeePage() {
       department: form.team,
       team: form.team,
       position: form.position,
-      grade: form.grade,
+      grade: "",
       jobType: form.jobType,
       employmentType: form.employmentType,
       joinedAt: form.joinedAt,
@@ -228,11 +228,6 @@ export default function NewEmployeePage() {
               <Field label="役職">
                 <select value={form.position} onChange={(e) => set("position", e.target.value)} className={inputCls} disabled={mastersLoading}>
                   {masterSelectOptions(masters, "position").map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-                </select>
-              </Field>
-              <Field label="等級/グレード">
-                <select value={form.grade} onChange={(e) => set("grade", e.target.value)} className={inputCls} disabled={mastersLoading}>
-                  {masterSelectOptions(masters, "grade").map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                 </select>
               </Field>
             </div>

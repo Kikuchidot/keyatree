@@ -11,7 +11,7 @@ const FALLBACK_RANKS = ["S", "A", "B", "C", "D", "E"];
 const inputCls = "w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-300 bg-white text-gray-800";
 
 type EditForm = {
-  team: string; position: string; grade: string;
+  team: string; position: string;
   jobType: string; employmentType: string; evaluationRank: string;
 };
 
@@ -113,7 +113,6 @@ export default function StaffManagePage() {
     setForm({
       team: emp.team ?? "",
       position: emp.position && emp.position !== "-" ? emp.position : "",
-      grade: emp.grade && emp.grade !== "-" ? emp.grade : "",
       jobType: emp.jobType ?? "",
       employmentType: emp.employmentType ?? "",
       evaluationRank: emp.evaluationRank ?? "B",
@@ -157,7 +156,7 @@ export default function StaffManagePage() {
         </div>
 
         <div>
-          <p className="text-sm text-gray-500 mt-1">スタッフの新規登録と、所属チーム・役職・グレードなどの登録修正ができます。</p>
+          <p className="text-sm text-gray-500 mt-1">スタッフの新規登録と、所属チーム・役職などの登録修正ができます。</p>
         </div>
 
         {/* 検索・フィルター */}
@@ -191,11 +190,10 @@ export default function StaffManagePage() {
 
         {/* リスト表示 */}
         <div className="bg-white rounded-2xl border shadow-sm overflow-hidden">
-          <div className="hidden md:grid grid-cols-[1.6fr_1.4fr_0.9fr_0.7fr_0.7fr_auto] gap-3 px-5 py-3 bg-gray-50 border-b text-xs font-bold text-gray-500">
+          <div className="hidden md:grid grid-cols-[1.6fr_1.4fr_0.9fr_0.7fr_auto] gap-3 px-5 py-3 bg-gray-50 border-b text-xs font-bold text-gray-500">
             <span>氏名</span>
             <span>所属チーム</span>
             <span>役職/ステージ</span>
-            <span>グレード</span>
             <span>評価</span>
             <span className="text-right">操作</span>
           </div>
@@ -205,7 +203,7 @@ export default function StaffManagePage() {
               return (
                 <li
                   key={e.id}
-                  className={`grid grid-cols-2 md:grid-cols-[1.6fr_1.4fr_0.9fr_0.7fr_0.7fr_auto] gap-2 md:gap-3 px-5 py-3 items-center text-sm hover:bg-gray-50/70 transition ${isRetired ? "opacity-60" : ""}`}
+                  className={`grid grid-cols-2 md:grid-cols-[1.6fr_1.4fr_0.9fr_0.7fr_auto] gap-2 md:gap-3 px-5 py-3 items-center text-sm hover:bg-gray-50/70 transition ${isRetired ? "opacity-60" : ""}`}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -218,7 +216,6 @@ export default function StaffManagePage() {
                   </div>
                   <span className="text-gray-600 truncate">{e.team || <span className="text-gray-300">未設定</span>}</span>
                   <span className="text-gray-600 truncate">{e.position || <span className="text-gray-300">-</span>}</span>
-                  <span className="text-gray-700 font-medium">{e.grade || "-"}</span>
                   <span className="text-gray-700 font-medium">{e.evaluationRank || "-"}</span>
                   <div className="text-right col-span-2 md:col-span-1">
                     <div className="flex items-center justify-end gap-1.5">
@@ -270,12 +267,6 @@ export default function StaffManagePage() {
                   <label className="text-xs font-semibold text-gray-600 mb-1 block">役職/ステージ</label>
                   <select value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} className={inputCls} disabled={mastersLoading}>
                     {masterSelectOptions(masters, "position").map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">グレード</label>
-                  <select value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })} className={inputCls} disabled={mastersLoading}>
-                    {masterSelectOptions(masters, "grade").map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                   </select>
                 </div>
               </div>

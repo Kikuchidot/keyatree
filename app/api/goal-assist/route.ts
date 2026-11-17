@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withoutGoalGrades } from "@/lib/gradePrivacy";
 
 export const runtime = "nodejs";
 
@@ -157,7 +158,7 @@ function buildUserPrompt(body: AssistBody): string {
     currentValue,
     answers,
   } = body;
-  const context = buildContext(answers);
+  const context = buildContext(withoutGoalGrades(answers ?? {}));
   const guide = kind === "qualitative" ? qualStepGuide(stepKey) : quantStepGuide(stepKey);
 
   const header = `【これまでの回答（文脈）】\n${context}\n\n【現在の項目】\nセクション: ${section ?? ""}\nステップ: ${stepTitle ?? ""}\n質問: ${prompt ?? ""}\n\n【この項目のコーチング方針】\n${guide}`;

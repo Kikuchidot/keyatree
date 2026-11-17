@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { listStaff, saveStaff, saveAccount, listStoredAccounts } from "@/lib/staffServerStore";
+import { listStaff, getStaff, saveStaff, saveAccount, listStoredAccounts } from "@/lib/staffServerStore";
+import { withoutGrade } from "@/lib/gradePrivacy";
 import { mockAccounts } from "@/lib/mockAccounts";
 import { getEvaluationAccessIds } from "@/lib/evaluationAccessStore";
 import { getEvaluationAccessSession } from "@/lib/evaluationAuth";
@@ -9,7 +10,7 @@ import type { Account } from "@/lib/mockAccounts";
 export async function GET() {
   try {
     const staff = await listStaff();
-    return NextResponse.json({ staff });
+    return NextResponse.json({ staff: staff.map(withoutGrade) });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
@@ -33,12 +34,13 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "評価権限者のアカウント変更には評価権限が必要です" }, { status: 403 });
       }
     }
-    const savedStaff = await saveStaff(employee);
+    const existingStaff = await getStaff(employee.id);
+    const savedStaff = await saveStaff({ ...existingStaff, ...withoutGrade(employee), grade: existingStaff?.grade ?? "" });
     let savedAccount: Account | null = null;
     if (account?.email) {
       savedAccount = await saveAccount(account);
     }
-    return NextResponse.json({ staff: savedStaff, account: savedAccount ? { ...savedAccount, password: undefined } : null });
+    return NextResponse.json({ staff: withoutGrade(savedStaff), account: savedAccount ? { ...savedAccount, password: undefined } : null });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

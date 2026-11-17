@@ -42,7 +42,7 @@ export default function EmployeeListPage() {
     setSession(parseCookieSession());
   }, []);
 
-  // グレード・評価ランクは本人と管理者のみ閲覧可
+  // 評価ランクは本人と管理者のみ閲覧可
   const isAdmin = session?.permissionId === "admin" || session?.permissionId === "hr_manager";
   const sessionEmployeeId = session?.employeeId || session?.id || null;
   function canViewRankGrade(emp: Employee): boolean {
@@ -298,10 +298,6 @@ export default function EmployeeListPage() {
                         <p className="text-xs text-gray-500 mt-0.5 truncate">{emp.team || emp.department}</p>
                         <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                           <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{emp.position}</span>
-                          {/* グレードは本人・管理者のみ表示 */}
-                          {canView && (
-                            <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{emp.grade}</span>
-                          )}
                         </div>
                       </Link>
                     </div>

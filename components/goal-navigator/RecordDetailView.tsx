@@ -29,18 +29,10 @@ export default function RecordDetailView({ record }: Props) {
     pdf.save(`${record.title}.pdf`);
   };
 
-  const profile =
-    record.kind === "quantitative"
-      ? {
-          name: record.answers.name || record.employeeName,
-          stage: record.answers.stage || "",
-          grade: record.answers.grade || "",
-        }
-      : {
-          name: record.answers.name || record.employeeName,
-          department: record.answers.department || record.department,
-          grade: record.answers.grade || "",
-        };
+  const profile = {
+    name: record.answers.name || record.employeeName,
+    department: record.answers.department || record.department,
+  };
 
   return (
     <div ref={reportRef} className="w-full rounded-2xl border bg-gray-50 p-4 text-left shadow-sm">

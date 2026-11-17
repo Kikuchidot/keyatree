@@ -6,7 +6,6 @@ import AiAssist from "@/components/goal-navigator/AiAssist";
 import BackButton from "@/components/BackButton";
 import UnderMaintenance from "@/components/UnderMaintenance";
 
-const stageOptions = ["Stage 1 基礎遂行", "Stage 2 自律推進", "Stage 3 周囲牽引"];
 const departmentOptions = [
   "営業部 > 第一営業課",
   "営業部 > 第二営業課",
@@ -14,11 +13,6 @@ const departmentOptions = [
   "物件管理部 > 物件課",
   "経営管理部",
 ];
-const gradeMap: Record<string, string[]> = {
-  "Stage 1 基礎遂行": ["Grade A", "Grade B"],
-  "Stage 2 自律推進": ["Grade C", "Grade D"],
-  "Stage 3 周囲牽引": ["Grade E", "Grade F"],
-};
 const categoryOptions = ["主体性", "チームワーク", "顧客志向", "改善推進"];
 const competencyOptions = [
   { no: 12, text: "自ら課題を見つけ、必要な行動を主体的に起こしている。" },
@@ -30,8 +24,6 @@ const competencyOptions = [
 type Step =
   | "name"
   | "department"
-  | "stage"
-  | "grade"
   | "category"
   | "competency"
   | "deadline"
@@ -44,8 +36,6 @@ type Step =
 const flow: { key: Step; title: string; kind: "text" | "select" | "textarea"; prompt: string; placeholder?: string }[] = [
   { key: "name", title: "初期ヒアリング", kind: "text", prompt: "お名前を入力してください。", placeholder: "例：鈴木 一郎" },
   { key: "department", title: "初期ヒアリング", kind: "select", prompt: "部署を選択してください。" },
-  { key: "stage", title: "PRE-STEP A", kind: "select", prompt: "ステージを選択してください。" },
-  { key: "grade", title: "PRE-STEP B", kind: "select", prompt: "グレードを選択してください。" },
   { key: "category", title: "PRE-STEP C", kind: "select", prompt: "定性目標カテゴリを選択してください。" },
   { key: "competency", title: "PRE-STEP D", kind: "select", prompt: "コンピテンシーを選択してください。" },
   { key: "deadline", title: "STEP0", kind: "text", prompt: "期限を入力してください。", placeholder: "例：2025年9月末" },
@@ -63,27 +53,17 @@ export default function QualitativeGoalNavigatorDemoPage() {
 
   const current = flow[stepIndex];
   const progress = Math.round(((stepIndex + 1) / flow.length) * 100);
-  const gradeOptions = gradeMap[answers.stage] ?? [];
-
   const options = useMemo(() => {
     if (current.key === "department") return departmentOptions;
-    if (current.key === "stage") return stageOptions;
-    if (current.key === "grade") return gradeOptions;
     if (current.key === "category") return categoryOptions;
     if (current.key === "competency") return competencyOptions.map((item) => `No.${item.no} ${item.text}`);
     return [] as string[];
-  }, [current.key, gradeOptions]);
+  }, [current.key]);
 
   const currentValue = answers[current.key] ?? "";
 
   const onChange = (value: string) => {
-    setAnswers((prev) => {
-      const next = { ...prev, [current.key]: value };
-      if (current.key === "stage") {
-        next.grade = "";
-      }
-      return next;
-    });
+    setAnswers((prev) => ({ ...prev, [current.key]: value }));
   };
 
   const next = () => {
@@ -228,8 +208,6 @@ export default function QualitativeGoalNavigatorDemoPage() {
                   </section>
                   <section>
                     <h3 className="font-bold text-gray-900 mb-2">2. 選択した定性目標</h3>
-                    <p>ステージ：{answers.stage}</p>
-                    <p>グレード：{answers.grade}</p>
                     <p>定性目標カテゴリ：{answers.category}</p>
                     <p>選択コンピテンシー：{answers.competency}</p>
                   </section>
@@ -283,8 +261,6 @@ export default function QualitativeGoalNavigatorDemoPage() {
               {[
                 ["名前", answers.name],
                 ["部署", answers.department],
-                ["ステージ", answers.stage],
-                ["グレード", answers.grade],
                 ["カテゴリ", answers.category],
                 ["コンピテンシー", answers.competency],
                 ["期限", answers.deadline],

@@ -70,8 +70,6 @@ export default function SeedGoalData({ employeeId }: { employeeId: string }) {
         department: "営業部 > 第一営業課",
         deadline: "2026年9月末",
         goal: "チームリーダーとしての行動力・傾聴力を高め、後輩育成に貢献する",
-        stage: "リーダー",
-        grade: "S3",
         category: "チームマネジメント",
         competency_no: "C-042",
         competency_text:

@@ -67,7 +67,7 @@ const features: Feature[] = [
     color: "text-emerald-700",
     bgLight: "bg-emerald-50",
     title: "スタッフ管理",
-    desc: "スタッフの新規登録と、所属チーム・役職・グレードの登録修正。リスト表示。",
+    desc: "スタッフの新規登録と、所属チーム・役職の登録修正。リスト表示。",
     tags: ["スタッフ", "認証", "権限"],
     status: "公開中",
     category: "管理・運用",
@@ -400,7 +400,7 @@ export default async function FeaturesPage() {
                       </div>
 
                       <p className="mt-4 text-xs text-gray-500 leading-relaxed flex-1">
-                        スタッフ登録で使用する所属先・役職・等級/グレード・職種・雇用形態の選択肢を管理します。
+                        スタッフ登録で使用する所属先・役職・職種・雇用形態の選択肢を管理します。
                       </p>
 
                       <div className="mt-4 pt-4 border-t border-amber-100 flex items-center justify-between">

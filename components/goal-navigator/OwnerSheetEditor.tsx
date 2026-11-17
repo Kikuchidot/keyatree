@@ -34,7 +34,7 @@ export default function OwnerSheetEditor({
   kind: NavigatorKind;
   status?: RecordStatus;
   initialAnswers: Record<string, string>;
-  profile: { name?: string; stage?: string; department?: string; grade?: string };
+  profile: { name?: string; department?: string };
   tempEditActive?: boolean;
   fieldEdits?: Record<string, FieldEdit>;
   template?: SheetTemplate;
@@ -198,7 +198,7 @@ export default function OwnerSheetEditor({
             answers={answers}
             onChange={onChange}
             disabled={!editing}
-            profile={{ name: profile.name, stage: profile.stage, grade: profile.grade }}
+            profile={{ name: profile.name }}
             fieldEdits={fieldEdits}
             isFieldLocked={isFieldLocked}
             fieldNote={fieldNote}
@@ -208,7 +208,7 @@ export default function OwnerSheetEditor({
             answers={answers}
             onChange={onChange}
             disabled={!editing}
-            profile={{ name: profile.name, department: profile.department, grade: profile.grade }}
+            profile={{ name: profile.name, department: profile.department }}
             fieldEdits={fieldEdits}
             isFieldLocked={isFieldLocked}
             fieldNote={fieldNote}

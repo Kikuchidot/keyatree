@@ -5,6 +5,7 @@ import {
   getServerSession,
 } from "@/lib/goalNavigatorStore";
 import { isGoalAdmin } from "@/lib/goalAccess";
+import { publicNavigatorRecord } from "@/lib/gradePrivacy";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
       actor: { actorId: "debug", actorName: "debug" },
     });
 
-    return NextResponse.json({ ok: true, record: updated });
+    return NextResponse.json({ ok: true, record: publicNavigatorRecord(updated) });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

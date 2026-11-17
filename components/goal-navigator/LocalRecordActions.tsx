@@ -29,10 +29,10 @@ export default function LocalRecordActions({ record }: { record: LocalRecord }) 
     pdf.save(`${record.title}.pdf`);
   };
 
-  const profile =
-    record.kind === "quantitative"
-      ? { name: record.answers.name || record.name, stage: record.answers.stage || "", grade: record.answers.grade || "" }
-      : { name: record.answers.name || record.name, department: record.answers.department || record.department, grade: record.answers.grade || "" };
+  const profile = {
+    name: record.answers.name || record.name,
+    department: record.answers.department || record.department,
+  };
 
   return (
     <div className="flex flex-col items-end gap-2">

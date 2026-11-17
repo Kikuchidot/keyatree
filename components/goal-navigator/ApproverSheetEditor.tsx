@@ -47,7 +47,7 @@ export default function ApproverSheetEditor({
   initialAnswers: Record<string, string>;
   isOwner: boolean;
   isApprover: boolean;
-  profile: { name?: string; stage?: string; department?: string; grade?: string };
+  profile: { name?: string; department?: string };
   tempEditActive?: boolean;
   fieldEdits?: Record<string, FieldEdit>;
   template?: SheetTemplate;
@@ -226,7 +226,7 @@ export default function ApproverSheetEditor({
             answers={answers}
             onChange={onChange}
             disabled={disabled}
-            profile={{ name: profile.name, stage: profile.stage, grade: profile.grade }}
+            profile={{ name: profile.name }}
             fieldEdits={fieldEdits}
             isFieldLocked={isFieldLocked}
             fieldNote={fieldNote}
@@ -236,7 +236,7 @@ export default function ApproverSheetEditor({
             answers={answers}
             onChange={onChange}
             disabled={disabled}
-            profile={{ name: profile.name, department: profile.department, grade: profile.grade }}
+            profile={{ name: profile.name, department: profile.department }}
             fieldEdits={fieldEdits}
             isFieldLocked={isFieldLocked}
             fieldNote={fieldNote}

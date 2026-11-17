@@ -4,6 +4,7 @@ import {
   getServerSession,
   canApprove,
 } from "@/lib/goalNavigatorStore";
+import { publicNavigatorRecord } from "@/lib/gradePrivacy";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
       (r) => r.employeeId === employeeId || r.ownerId === employeeId
     );
 
-    return NextResponse.json({ records });
+    return NextResponse.json({ records: records.map(publicNavigatorRecord) });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

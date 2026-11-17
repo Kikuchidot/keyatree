@@ -26,12 +26,11 @@ export default function QualitativeSheet({
   answers: Record<string, string>;
   onChange: (key: string, value: string) => void;
   disabled?: boolean;
-  profile: { name?: string; department?: string; grade?: string };
+  profile: { name?: string; department?: string };
   fieldEdits?: FieldEdits;
   isFieldLocked?: (key: string) => boolean;
   fieldNote?: (key: string) => string | undefined;
 }) {
-  const grade = profile.grade || answers.grade || "";
   const locked = (k: string) => Boolean(isFieldLocked?.(k));
   const noteEl = (k: string) => {
     if (!locked(k)) return null;
@@ -71,7 +70,6 @@ export default function QualitativeSheet({
           {[
             ["名前", answers.name || profile.name],
             ["所属チーム", answers.department || profile.department],
-            ["グレード", answers.grade || profile.grade],
           ].map(([label, val]) => (
             <div key={label as string}>
               <span className="mb-1 block text-xs font-bold text-gray-600">{label}</span>
@@ -104,7 +102,6 @@ export default function QualitativeSheet({
         answers={answers}
         onChange={onChange}
         disabled={disabled}
-        grade={grade}
         fieldEdits={fieldEdits}
         isFieldLocked={isFieldLocked}
         fieldNote={fieldNote}

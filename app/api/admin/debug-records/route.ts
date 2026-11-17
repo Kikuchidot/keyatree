@@ -4,6 +4,7 @@ import {
   getServerSession,
 } from "@/lib/goalNavigatorStore";
 import { isGoalAdmin } from "@/lib/goalAccess";
+import { publicNavigatorRecord } from "@/lib/gradePrivacy";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
       if (!record) {
         return NextResponse.json({ error: "not found" }, { status: 404 });
       }
-      return NextResponse.json({ record });
+      return NextResponse.json({ record: publicNavigatorRecord(record) });
     }
 
     const records = all.filter((r) => {
@@ -61,7 +62,7 @@ export async function GET(request: Request) {
         submittedAt: r.submittedAt,
         approvedAt: r.approvedAt,
         entryDate: r.answers?.entry_date || null,
-        answerKeys: Object.keys(r.answers || {}),
+        answerKeys: Object.keys(publicNavigatorRecord(r).answers),
         sampleAnswers: Object.fromEntries(
           Object.entries(r.answers || {})
             .filter(([k]) => {

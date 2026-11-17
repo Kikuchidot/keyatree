@@ -66,7 +66,7 @@ export default function GoalNavigatorPage() {
   const [savingMetrics, startMetrics] = useTransition();
 
   // ログイン情報（名前・所属）
-  const [me, setMe] = useState<{ name: string; org: string; stage: string; grade: string }>({ name: "", org: "", stage: "", grade: "" });
+  const [me, setMe] = useState<{ name: string; org: string }>({ name: "", org: "" });
 
   // 一覧 / 編集 の表示モード
   const [mode, setMode] = useState<"list" | "editor">("list");
@@ -116,9 +116,7 @@ export default function GoalNavigatorPage() {
       .then((d) => {
         const staff = d?.staff ?? {};
         const org = staff.team || staff.department || "";
-        const stage = staff.grade || ""; // マスター上「ステージ」区分
-        const grade = staff.position || ""; // 役職＝グレード
-        if (alive) setMe((prev) => ({ name: prev.name || name, org, stage, grade }));
+        if (alive) setMe((prev) => ({ ...prev, name: prev.name || name, org }));
       })
       .catch(() => {});
     return () => {
@@ -573,14 +571,6 @@ export default function GoalNavigatorPage() {
                     <p className="text-xs text-gray-400">名前</p>
                     <p className="mt-1 text-sm font-bold text-gray-800">{me.name || "-"}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-gray-400">ステージ</p>
-                    <p className="mt-1 text-sm font-bold text-gray-800">{me.stage || "-"}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-400">グレード</p>
-                    <p className="mt-1 text-sm font-bold text-gray-800">{me.grade || "-"}</p>
-                  </div>
                   {fDate("entry_date", "記入日")}
                 </div>
               </div>
@@ -745,14 +735,6 @@ export default function GoalNavigatorPage() {
                       <div>
                         <p className="text-xs text-gray-400">名前</p>
                         <p className="mt-1 text-sm font-bold text-gray-800">{me.name || "-"}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-400">ステージ</p>
-                        <p className="mt-1 text-sm font-bold text-gray-800">{me.stage || "-"}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-400">グレード</p>
-                        <p className="mt-1 text-sm font-bold text-gray-800">{me.grade || "-"}</p>
                       </div>
                       {dReadOnlyText(answers.entry_date ?? "", "記入日")}
                     </div>

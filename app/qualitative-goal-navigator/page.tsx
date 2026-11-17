@@ -27,8 +27,6 @@ function formatDate(iso?: string) {
 const sampleAnswers: Record<string, string> = {
   name: "田中 花子",
   department: "管理部 > 総務課",
-  stage: "Stage 2 自律推進",
-  grade: "Grade D",
   category: "チームワーク",
   competency: "No.37 周囲と適切に連携しながら、目標達成に向けて協働している。",
   deadline: "2026年9月末",
@@ -39,7 +37,6 @@ const sampleAnswers: Record<string, string> = {
   confirm: "総務課として、他部署との連携品質を高める行動に集中する。",
 };
 
-const stageOptions = ["Stage 1 基礎遂行", "Stage 2 自律推進", "Stage 3 周囲牽引"];
 const departmentOptions = [
   "営業部 > 第一営業課",
   "営業部 > 第二営業課",
@@ -47,11 +44,6 @@ const departmentOptions = [
   "物件管理部 > 物件課",
   "経営管理部",
 ];
-const gradeMap: Record<string, string[]> = {
-  "Stage 1 基礎遂行": ["Grade A", "Grade B"],
-  "Stage 2 自律推進": ["Grade C", "Grade D"],
-  "Stage 3 周囲牽引": ["Grade E", "Grade F"],
-};
 const categoryOptions = ["主体性", "チームワーク", "顧客志向", "改善推進"];
 const competencyOptions = [
   { no: 12, text: "自ら課題を見つけ、必要な行動を主体的に起こしている。" },
@@ -63,8 +55,6 @@ const competencyOptions = [
 type Step =
   | "name"
   | "department"
-  | "stage"
-  | "grade"
   | "category"
   | "competency"
   | "deadline"
@@ -77,8 +67,6 @@ type Step =
 const flow: { key: Step; title: string; kind: "text" | "select" | "textarea"; prompt: string; placeholder?: string }[] = [
   { key: "name", title: "初期ヒアリング", kind: "text", prompt: "お名前を入力してください。", placeholder: "例：鈴木 一郎" },
   { key: "department", title: "初期ヒアリング", kind: "select", prompt: "部署を選択してください。" },
-  { key: "stage", title: "PRE-STEP A", kind: "select", prompt: "ステージを選択してください。" },
-  { key: "grade", title: "PRE-STEP B", kind: "select", prompt: "グレードを選択してください。" },
   { key: "category", title: "PRE-STEP C", kind: "select", prompt: "定性目標カテゴリを選択してください。" },
   { key: "competency", title: "PRE-STEP D", kind: "select", prompt: "コンピテンシーを選択してください。" },
   { key: "deadline", title: "STEP0", kind: "text", prompt: "期限を入力してください。", placeholder: "例：2025年9月末" },
@@ -104,7 +92,6 @@ export default function QualitativeGoalNavigatorPage() {
   const [loadingRecords, setLoadingRecords] = useState(true);
   const [activeStatus, setActiveStatus] = useState<RecordStatus | "new">("new");
   const [reviewComment, setReviewComment] = useState("");
-  const [myGrade, setMyGrade] = useState<string>("");
   const [myName, setMyName] = useState<string>("");
   const [myDepartment, setMyDepartment] = useState<string>("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -112,16 +99,12 @@ export default function QualitativeGoalNavigatorPage() {
 
   const current = flow[stepIndex];
   const progress = Math.round(((stepIndex + 1) / flow.length) * 100);
-  const gradeOptions = gradeMap[answers.stage] ?? [];
-
   const options = useMemo(() => {
     if (current.key === "department") return departmentOptions;
-    if (current.key === "stage") return stageOptions;
-    if (current.key === "grade") return gradeOptions;
     if (current.key === "category") return categoryOptions;
     if (current.key === "competency") return competencyOptions.map((item) => `No.${item.no} ${item.text}`);
     return [] as string[];
-  }, [current.key, gradeOptions]);
+  }, [current.key]);
 
   const currentValue = answers[current.key] ?? "";
 
@@ -148,7 +131,6 @@ export default function QualitativeGoalNavigatorPage() {
     getMyProfile()
       .then((p) => {
         if (alive && p) {
-          setMyGrade(p.grade || "");
           setMyName(p.name || "");
           setMyDepartment(p.department || "");
         }
@@ -160,7 +142,7 @@ export default function QualitativeGoalNavigatorPage() {
   }, []);
 
   const startNew = () => {
-    setAnswers({ name: myName, department: myDepartment, grade: myGrade });
+    setAnswers({ name: myName, department: myDepartment });
     setRecordId("");
     setStepIndex(0);
     setSubmitted(false);
@@ -189,13 +171,7 @@ export default function QualitativeGoalNavigatorPage() {
   };
 
   const onChange = (value: string) => {
-    setAnswers((prev) => {
-      const next = { ...prev, [current.key]: value };
-      if (current.key === "stage") {
-        next.grade = "";
-      }
-      return next;
-    });
+    setAnswers((prev) => ({ ...prev, [current.key]: value }));
   };
 
   const next = () => {
@@ -297,8 +273,6 @@ export default function QualitativeGoalNavigatorPage() {
             new Paragraph(`期限：${answers.deadline || ""}`),
             new Paragraph(`目標文：${answers.goal || ""}`),
             new Paragraph({ children: [new TextRun({ text: "2. 選択した定性目標", bold: true })] }),
-            new Paragraph(`ステージ：${answers.stage || ""}`),
-            new Paragraph(`グレード：${answers.grade || ""}`),
             new Paragraph(`定性目標カテゴリ：${answers.category || ""}`),
             new Paragraph(`選択コンピテンシー：${answers.competency || ""}`),
             new Paragraph({ children: [new TextRun({ text: "3. 行動計画", bold: true })] }),
@@ -495,7 +469,7 @@ export default function QualitativeGoalNavigatorPage() {
                 <div className="rounded-t-2xl border-b border-gray-100 bg-gray-50 px-5 py-4">
                   <p className="text-base font-black text-gray-900">基本情報</p>
                   <p className="mt-0.5 text-xs font-bold text-gray-500">
-                    名前・所属チーム・グレードはログイン情報から自動取得されます。
+                    名前・所属チームはログイン情報から自動取得されます。
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -512,7 +486,6 @@ export default function QualitativeGoalNavigatorPage() {
                   {[
                     ["名前", answers.name || myName],
                     ["所属チーム", answers.department || myDepartment],
-                    ["グレード", answers.grade || myGrade],
                   ].map(([label, val]) => (
                     <div key={label}>
                       <span className="mb-1 block text-xs font-bold text-gray-600">{label}</span>
@@ -539,7 +512,6 @@ export default function QualitativeGoalNavigatorPage() {
                 answers={answers}
                 onChange={(key, val) => setAnswers((prev) => ({ ...prev, [key]: val }))}
                 disabled={readOnly}
-                grade={myGrade}
               />
 
               <div className="flex flex-wrap items-center justify-end gap-3">
@@ -579,7 +551,6 @@ export default function QualitativeGoalNavigatorPage() {
                         ["記入日", answers.entry_date || "未入力"],
                         ["名前", answers.name || myName || "未設定"],
                         ["所属チーム", answers.department || myDepartment || "未設定"],
-                        ["グレード", answers.grade || myGrade || "未設定"],
                       ].map(([label, val]) => (
                         <div key={label}>
                           <span className="mb-1 block text-xs font-bold text-gray-600">{label}</span>
@@ -594,7 +565,7 @@ export default function QualitativeGoalNavigatorPage() {
                   <QualitativeFoundation defaultOpen={false} />
                   <QualitativeEvaluationGrid answers={answers} onChange={() => {}} disabled />
                   <QualitativeMessageGrid answers={answers} onChange={() => {}} disabled />
-                  <QualitativeCompetencySection answers={answers} onChange={() => {}} disabled grade={myGrade} />
+                  <QualitativeCompetencySection answers={answers} onChange={() => {}} disabled />
                 </div>
               </div>
 
@@ -661,8 +632,6 @@ export default function QualitativeGoalNavigatorPage() {
               {[
                 ["名前", answers.name],
                 ["所属チーム", answers.department],
-                ["ステージ", answers.stage],
-                ["グレード", answers.grade],
                 ["カテゴリ", answers.category],
                 ["コンピテンシー", answers.competency],
                 ["期限", answers.deadline],

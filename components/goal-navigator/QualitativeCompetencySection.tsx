@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { competencyItemsForGrade, competencyLabel, bandForGrade } from "@/lib/qualitativeCompetencies";
+import { competencyItemsForGrade, competencyLabel } from "@/lib/qualitativeCompetencies";
 import ViewableBox from "@/components/goal-navigator/ViewableBox";
 import { RedlineNote, redlineCls, type FieldEdits } from "@/components/goal-navigator/redline";
 
@@ -19,7 +19,6 @@ export default function QualitativeCompetencySection({
   answers,
   onChange,
   disabled = false,
-  grade = "",
   fieldEdits,
   isFieldLocked,
   fieldNote,
@@ -27,13 +26,11 @@ export default function QualitativeCompetencySection({
   answers: Record<string, string>;
   onChange: (key: string, value: string) => void;
   disabled?: boolean;
-  grade?: string;
   fieldEdits?: FieldEdits;
   isFieldLocked?: (key: string) => boolean;
   fieldNote?: (key: string) => string | undefined;
 }) {
-  const options = competencyItemsForGrade(grade);
-  const band = bandForGrade(grade);
+  const options = competencyItemsForGrade("");
   const locked = (k: string) => Boolean(isFieldLocked?.(k));
   const lockNote = (k: string) =>
     locked(k) && fieldNote?.(k) ? (
@@ -74,12 +71,9 @@ export default function QualitativeCompetencySection({
       <div className="rounded-t-2xl border-b border-gray-100 bg-gray-50 px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-base font-black text-gray-900">会社から求められている能力項目</p>
-          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
-            {band ? `グレード ${band} の項目を表示中` : "グレード未設定のため全項目を表示"}
-          </span>
         </div>
         <p className="mt-0.5 text-xs font-bold text-gray-500">
-          あなたのグレードに応じた能力項目から①〜⑤を選び、各項目の主要な結果（項目・数字）を入力してください。
+          能力項目から①〜⑤を選び、各項目の主要な結果（項目・数字）を入力してください。
         </p>
       </div>
 

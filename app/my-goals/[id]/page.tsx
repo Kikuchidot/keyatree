@@ -75,9 +75,7 @@ export default async function MyGoalDetailPage({
           initialAnswers={record.answers}
           profile={{
             name: record.employeeName,
-            stage: a.stage,
             department: record.department,
-            grade: a.grade,
           }}
           tempEditActive={Boolean(record.tempEdit)}
           fieldEdits={record.fieldEdits}

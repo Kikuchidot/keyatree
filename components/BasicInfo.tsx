@@ -4,7 +4,6 @@ export default function BasicInfo({ employee }: { employee: Employee }) {
   const rows = [
     { label: "所属チーム", value: employee.team || employee.department || "未設定" },
     { label: "役職", value: employee.position },
-    { label: "ステージ", value: employee.grade },
     { label: "雇用形態", value: employee.employmentType },
   ];
 

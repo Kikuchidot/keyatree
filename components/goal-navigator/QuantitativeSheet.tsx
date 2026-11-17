@@ -21,7 +21,7 @@ export default function QuantitativeSheet({
   answers: Record<string, string>;
   onChange: (key: string, value: string) => void;
   disabled?: boolean;
-  profile: { name?: string; stage?: string; grade?: string };
+  profile: { name?: string };
   fieldEdits?: FieldEdits;
   isFieldLocked?: (key: string) => boolean;
   fieldNote?: (key: string) => string | undefined;
@@ -120,14 +120,6 @@ export default function QuantitativeSheet({
           <div>
             <p className="text-xs text-gray-400">名前</p>
             <p className="mt-1 text-sm font-bold text-gray-800">{profile.name || "-"}</p>
-          </div>
-          <div>
-            <p className="text-xs text-gray-400">ステージ</p>
-            <p className="mt-1 text-sm font-bold text-gray-800">{profile.stage || "-"}</p>
-          </div>
-          <div>
-            <p className="text-xs text-gray-400">グレード</p>
-            <p className="mt-1 text-sm font-bold text-gray-800">{profile.grade || "-"}</p>
           </div>
           {fDate("entry_date", "記入日")}
         </div>

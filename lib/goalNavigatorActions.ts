@@ -30,6 +30,7 @@ import {
   dedupeRecordsByPeriod,
 } from "@/lib/goalAccess";
 import { getStaff } from "@/lib/staffServerStore";
+import { publicNavigatorRecord, withoutGoalGrades } from "@/lib/gradePrivacy";
 
 export async function saveNavigatorRecord(input: {
   id?: string;
@@ -70,7 +71,7 @@ export async function saveNavigatorRecord(input: {
     department: input.department,
     title: input.title,
     status: input.status,
-    answers: input.answers,
+    answers: withoutGoalGrades(input.answers),
     actor: {
       actorId: session.id || session.employeeId,
       actorName: session.name,
@@ -83,7 +84,7 @@ export async function saveNavigatorRecord(input: {
   revalidatePath("/qualitative-goal-navigator/history");
   revalidatePath("/approvals/goal-navigators");
 
-  return { ok: true as const, record };
+  return { ok: true as const, record: publicNavigatorRecord(record) };
 }
 
 export async function approveNavigatorRecordAction(recordId: string, comment?: string) {
@@ -112,7 +113,7 @@ export async function approveNavigatorRecordAction(recordId: string, comment?: s
   revalidatePath("/goal-navigator/history");
   revalidatePath("/qualitative-goal-navigator/history");
 
-  return { ok: true as const, record };
+  return { ok: true as const, record: publicNavigatorRecord(record) };
 }
 
 export async function rejectNavigatorRecordAction(recordId: string, comment: string) {
@@ -144,7 +145,7 @@ export async function rejectNavigatorRecordAction(recordId: string, comment: str
   revalidatePath("/goal-navigator/history");
   revalidatePath("/qualitative-goal-navigator/history");
 
-  return { ok: true as const, record };
+  return { ok: true as const, record: publicNavigatorRecord(record) };
 }
 
 /** 管理者・担当承認者・本人とも閲覧可能。isAdmin はシステム管理者/人事管理者 */
@@ -172,7 +173,7 @@ export async function getNavigatorRecordDetail(recordId: string): Promise<
     return { ok: false, message: "この目標設定を閲覧する権限がありません" };
   }
 
-  return { ok: true, record, canApprove: approver, isOwner, isAdmin: admin };
+  return { ok: true, record: publicNavigatorRecord(record), canApprove: approver, isOwner, isAdmin: admin };
 }
 
 /** 一時差戻（編集許可）の発行/解除: 管理者のみ */
@@ -238,7 +239,7 @@ export async function addProgressUpdateAction(recordId: string, body: string, pe
   revalidatePath("/goal-navigator/history");
   revalidatePath("/qualitative-goal-navigator/history");
 
-  return { ok: true as const, record };
+  return { ok: true as const, record: publicNavigatorRecord(record) };
 }
 
 /** 進捗へのコメント返信：本人または承認者のみ */
@@ -266,7 +267,7 @@ export async function addProgressReplyAction(recordId: string, updateId: string,
 
   revalidatePath(`/approvals/goal-navigators/${recordId}`);
 
-  return { ok: true as const, record };
+  return { ok: true as const, record: publicNavigatorRecord(record) };
 }
 
 /** 進捗数値・結果数値の後日更新：本人または承認者のみ。承認ステータスは変えない */
@@ -306,7 +307,7 @@ export async function updateGoalMetricsAction(recordId: string, patch: Record<st
   revalidatePath("/goal-navigator/history");
   revalidatePath(`/approvals/goal-navigators/${recordId}`);
 
-  return { ok: true as const, record };
+  return { ok: true as const, record: publicNavigatorRecord(record) };
 }
 
 /** 承認済みシートの編集可否: 一時差戻中のみ全項目可。未発行ならテンプレート設定の進捗入力・結果入力項目のみ可 */
@@ -348,6 +349,7 @@ export async function updateNavigatorAnswersAction(
     return { ok: false as const, message: "編集する権限がありません（承認者のみ）" };
   }
 
+  answers = withoutGoalGrades(answers);
   const locked = await checkApprovedEditPermission(target, answers);
   if (locked) return { ok: false as const, message: locked };
 
@@ -367,7 +369,7 @@ export async function updateNavigatorAnswersAction(
   revalidatePath("/goal-navigator/history");
   revalidatePath("/qualitative-goal-navigator/history");
 
-  return { ok: true as const, record };
+  return { ok: true as const, record: publicNavigatorRecord(record) };
 }
 
 /** 目標設定シートの直接編集：本人（所有者）もしくは承認者 */
@@ -389,6 +391,7 @@ export async function updateOwnNavigatorAnswersAction(
     return { ok: false as const, message: "この目標設定を編集する権限がありません" };
   }
 
+  answers = withoutGoalGrades(answers);
   const locked = await checkApprovedEditPermission(target, answers);
   if (locked) return { ok: false as const, message: locked };
 
@@ -410,7 +413,7 @@ export async function updateOwnNavigatorAnswersAction(
   revalidatePath("/goal-navigator/history");
   revalidatePath("/qualitative-goal-navigator/history");
 
-  return { ok: true as const, record };
+  return { ok: true as const, record: publicNavigatorRecord(record) };
 }
 
 /** 目標項目への承認者コメント：管理者または担当承認者のみ。複数人・複数件可 */
@@ -445,7 +448,7 @@ export async function addItemCommentAction(
   revalidatePath("/goal-navigator/history");
   revalidatePath(`/approvals/goal-navigators/${recordId}`);
 
-  return { ok: true as const, record };
+  return { ok: true as const, record: publicNavigatorRecord(record) };
 }
 
 export async function getMyNavigatorRecords(kind?: NavigatorKind): Promise<NavigatorRecord[]> {
@@ -453,7 +456,7 @@ export async function getMyNavigatorRecords(kind?: NavigatorKind): Promise<Navig
   const ownerId = session?.employeeId || session?.id || session?.email;
   if (!ownerId) return [];
   const records = await listNavigatorRecords({ kind, ownerId, employeeId: session.employeeId });
-  return dedupeRecordsByPeriod(records);
+  return dedupeRecordsByPeriod(records).map(publicNavigatorRecord);
 }
 
 export async function getApprovalNavigatorRecords(kind?: NavigatorKind): Promise<NavigatorRecord[]> {
@@ -462,7 +465,7 @@ export async function getApprovalNavigatorRecords(kind?: NavigatorKind): Promise
   const records = await listNavigatorRecords({ kind, includeAll: true });
   const scoped = await filterRecordsForApprover(session, records);
   const deduped = dedupeRecordsByPeriod(scoped);
-  return deduped.filter((record) => record.status === "submitted" || record.status === "rejected");
+  return deduped.filter((record) => record.status === "submitted" || record.status === "rejected").map(publicNavigatorRecord);
 }
 
 /** 承認一覧などのアクセス可否: 管理者（全件）または担当承認者（担当分） */
@@ -477,31 +480,25 @@ export async function getApprovedNavigatorRecords(kind?: NavigatorKind): Promise
   const records = await listNavigatorRecords({ kind, includeAll: true });
   const scoped = await filterRecordsForApprover(session, records);
   const deduped = dedupeRecordsByPeriod(scoped);
-  return deduped.filter((record) => record.status === "approved");
+  return deduped.filter((record) => record.status === "approved").map(publicNavigatorRecord);
 }
 
-/** ログイン中スタッフのプロフィール（名前・部署・グレード）を返す。定性シートの能力項目フィルタ等で使用。 */
 export async function getMyProfile(): Promise<{
   name: string;
   department: string;
-  grade: string;
   employeeId: string;
 } | null> {
   const session = await getServerSession();
   if (!session) return null;
-  let grade = "";
   let department = "";
   const employeeId = session.employeeId || "";
   if (employeeId) {
     try {
       const staff = await getStaff(employeeId);
-      if (staff) {
-        grade = staff.grade || "";
-        department = staff.team || staff.department || "";
-      }
+      if (staff) department = staff.team || staff.department || "";
     } catch {
       // フォールバック（取得失敗時は空のまま）
     }
   }
-  return { name: session.name || "", department, grade, employeeId };
+  return { name: session.name || "", department, employeeId };
 }
