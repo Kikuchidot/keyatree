@@ -5,7 +5,7 @@ import { getMvgStaffForVotingAction } from "@/lib/mvgActions";
 import VoteModal from "@/components/mvg/VoteModal";
 import MvgCampaignBanner from "@/components/mvg/MvgCampaignBanner";
 import type { MvgEvent } from "@/lib/mvgEventStore";
-import { getMvgScheduleError, MVG_2027_PERIOD, MVG_2027_SCHEDULE } from "@/lib/mvgSchedule";
+import { getMvgScheduleError, MVG_2027_PERIOD, MVG_2027_SCHEDULE, MVG_2027_START_AT } from "@/lib/mvgSchedule";
 
 type SessionInfo = {
   name?: string;
@@ -46,10 +46,11 @@ export default function MvgVotePage({
 
   useEffect(() => {
     setSession(parseCookieSession());
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
+  const isDemo = period === MVG_2027_PERIOD && event?.period === period && now < Date.parse(MVG_2027_START_AT);
   const scheduleError = (period === MVG_2027_PERIOD && getMvgScheduleError(MVG_2027_SCHEDULE, new Date(now))) || getMvgScheduleError(event, new Date(now)) || (!event ? "対象年度のMVGは開催されていません" : null);
 
   const filteredStaff = useMemo(() => {
@@ -102,7 +103,12 @@ export default function MvgVotePage({
 
         <MvgCampaignBanner compact />
 
-        {scheduleError ? (
+        {isDemo ? (
+          <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">
+            <span className="mr-2 rounded-full bg-amber-200 px-2 py-1 text-xs">デモ体験中</span>
+            この投票は記録されません。本番投票は12月1日から始まります。
+          </div>
+        ) : scheduleError ? (
           <div role="status" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">
             {scheduleError}
           </div>
@@ -130,7 +136,7 @@ export default function MvgVotePage({
                 <button
                   key={s.id}
                   onClick={() => setSelected({ id: s.id, name: s.name, photo: s.photo })}
-                  disabled={Boolean(scheduleError)}
+                  disabled={Boolean(scheduleError) && !isDemo}
                   className="flex flex-col items-center gap-2 rounded-xl border p-3 transition hover:border-emerald-400 hover:bg-emerald-50 text-left disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-gray-200 disabled:hover:bg-transparent"
                 >
                   {s.photo ? (
@@ -154,8 +160,11 @@ export default function MvgVotePage({
 
       {selected && session?.name ? (
         <VoteModal
+          key={`${selected.id}-${isDemo}`}
           recipient={selected}
           giverName={session.name}
+          giverId={session.employeeId}
+          isDemo={isDemo}
           period={period}
           onClose={() => setSelected(null)}
           onVoted={() => {

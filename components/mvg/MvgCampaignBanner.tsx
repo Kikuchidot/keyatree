@@ -91,14 +91,15 @@ export default function MvgCampaignBanner({ compact = false }: { compact?: boole
             <p className={styles.message}>日頃の「ありがとう」を、温かい一票に込めて贈りませんか。</p>
           ) : null}
         </div>
-        {state?.isOpen ? (
-          <Link href="/mvg" className={styles.action}>投票する</Link>
-        ) : state && !state.isEnded ? (
+        {state && !state.isOpen && !state.isEnded ? (
           <div className={styles.countdown} aria-live="polite">
             <span>開始まで</span>
             <strong>あと{state.days}日</strong>
           </div>
         ) : null}
+        <Link href="/mvg" className={styles.action}>
+          {state?.isOpen ? "投票する" : state?.isEnded ? "投票ページへ" : "デモで体験する"}
+        </Link>
       </div>
     </section>
   );
