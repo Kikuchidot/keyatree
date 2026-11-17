@@ -33,6 +33,33 @@ function subscribeToClock(callback: () => void) {
   return () => window.clearInterval(timer);
 }
 
+export function MvgVoteLink() {
+  const seconds = useSyncExternalStore(subscribeToClock, () => Math.floor(Date.now() / 1000), () => 0);
+  const state = seconds ? getState(seconds * 1000) : null;
+  const status = state?.isOpen
+    ? "ありがとうを贈る"
+    : state?.isEnded
+      ? "投票期間は終了しました"
+      : state
+        ? `開始まであと${state.days}日`
+        : "投票期間を確認";
+
+  return (
+    <div className="border-t pt-4 mt-2">
+      <Link href="/mvg" aria-label="MVG投票へ" className="group flex items-center gap-3 rounded-xl border border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 px-4 py-3 shadow-sm transition hover:border-rose-300 hover:shadow">
+        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-rose-500 text-white transition group-hover:scale-105" aria-hidden="true">
+          <Heart className="h-5 w-5" fill="currentColor" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-black text-rose-700">MVG投票へ</span>
+          <span className="mt-0.5 block text-xs font-bold text-rose-500" aria-live="polite">{status}</span>
+        </span>
+        <span className="text-lg text-rose-400" aria-hidden="true">›</span>
+      </Link>
+    </div>
+  );
+}
+
 export default function MvgCampaignBanner({ compact = false }: { compact?: boolean }) {
   const seconds = useSyncExternalStore(subscribeToClock, () => Math.floor(Date.now() / 1000), () => 0);
   const state = seconds ? getState(seconds * 1000) : null;

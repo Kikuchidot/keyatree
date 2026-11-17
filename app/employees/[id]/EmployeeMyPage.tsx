@@ -9,11 +9,10 @@ import NewsTicker from "@/components/NewsTicker";
 import TaskAlertPanel from "@/components/TaskAlertPanel";
 import ChatUnreadPanel from "@/components/tasks/ChatUnreadPanel";
 import MonthlyGoalCard from "@/components/MonthlyGoalCard";
-import BravoButton from "@/components/BravoButton";
 import SeedGoalData from "@/components/goal-navigator/SeedGoalData";
 import EmployeeMvgHistory from "@/components/mvg/EmployeeMvgHistory";
 import ApprovalNoticePanel from "@/components/goal-navigator/ApprovalNoticePanel";
-import MvgCampaignBanner from "@/components/mvg/MvgCampaignBanner";
+import MvgCampaignBanner, { MvgVoteLink } from "@/components/mvg/MvgCampaignBanner";
 
 type SessionInfo = {
   id?: string;
@@ -81,11 +80,10 @@ export default function EmployeeMyPage({ id, session, sharedEvaluations }: { id:
     <div className="min-h-screen bg-gray-50">
       <GreetingBanner employee={employee} />
 
-      <div className="max-w-5xl mx-auto px-4 pt-5">
+      <NewsTicker />
+      <div className="max-w-5xl mx-auto px-4 pt-4">
         <MvgCampaignBanner />
       </div>
-
-      <NewsTicker />
       <TaskAlertPanel />
       <ChatUnreadPanel />
 
@@ -95,7 +93,7 @@ export default function EmployeeMyPage({ id, session, sharedEvaluations }: { id:
             <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
               <EmployeeCard employee={employee} />
               <div className="px-5 pb-5">
-                <BravoButton employeeId={employee.id} initialCount={employee.monthlyGoal.cheers} />
+                <MvgVoteLink />
               </div>
             </div>
           </aside>
