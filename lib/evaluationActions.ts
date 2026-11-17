@@ -2,66 +2,114 @@
 
 import { revalidatePath } from "next/cache";
 import {
-  findEvaluationPeriod,
   getEvaluationPeriod,
   getEvaluationRecord,
+  getEvaluationRosterOrder,
   listEvaluationPeriods,
   listEvaluationRecords,
+  saveEvaluationNotification,
   saveEvaluationPeriod,
   saveEvaluationRecord,
-  monthsForQuarter,
+  saveEvaluationRosterOrder,
+  type EvaluationCool,
   type EvaluationPeriod,
   type EvaluationRecord,
 } from "@/lib/evaluationStore";
-import { getServerSession, listNavigatorRecords } from "@/lib/goalNavigatorStore";
+import { listNavigatorRecords } from "@/lib/goalNavigatorStore";
+import { getEvaluationAccessSession } from "@/lib/evaluationAuth";
+import { getEvaluationAccess, saveEvaluationAccess } from "@/lib/evaluationAccessStore";
+import {
+  normalizeEvaluationAccess,
+  nextEvaluationApprovalStatus,
+  type EvaluationAccessMember,
+  type EvaluationApprovalRole,
+} from "@/lib/evaluationApproval";
 import { periodFromTitle } from "@/lib/goalAccess";
+import {
+  canViewEvaluationContent,
+  createEvaluationShareNotification,
+  createFinalEvaluationResult,
+  shareableEvaluationRecord,
+} from "@/lib/evaluationSharing";
 import { getStaff, listStaff, saveStaff } from "@/lib/staffServerStore";
 import {
   QUALITATIVE_ITEM_LABELS,
   TEAM_LABELS,
   defaultGokyuForStage,
-  quantWeightFor,
   salaryForGokyu,
   stageForGrade,
   teamCodeForDepartment,
 } from "@/lib/evaluationConfig";
 
-// ---- 権限ゲート（admin / hr_manager のみ） ----
-
 export async function isEvaluationAdmin(): Promise<boolean> {
-  const session = await getServerSession();
-  return session?.permissionId === "admin" || session?.permissionId === "hr_manager";
+  const session = await getEvaluationAccessSession();
+  return canViewEvaluationContent(session?.role);
 }
 
 export async function assertEvaluationAdmin(): Promise<
-  | { ok: true; session: { name: string; employeeId: string } }
+  | { ok: true; session: { name: string; employeeId: string; role: EvaluationApprovalRole | null } }
   | { ok: false; message: string }
 > {
-  const session = await getServerSession();
-  if (!session?.name) {
-    return { ok: false, message: "ログイン情報を確認できませんでした" };
+  const session = await getEvaluationAccessSession();
+  if (!session || !canViewEvaluationContent(session.role)) {
+    return { ok: false, message: "評価内容を閲覧できるのは一次承認者・最終承認者のみです。" };
   }
-  if (session.permissionId !== "admin" && session.permissionId !== "hr_manager") {
-    return { ok: false, message: "評価管理へのアクセス権限がありません" };
+  return { ok: true, session };
+}
+
+export async function getEvaluationAccessSettingsAction() {
+  const auth = await assertEvaluationAdmin();
+  if (!auth.ok) return auth;
+  const [members, staff] = await Promise.all([getEvaluationAccess(), listStaff()]);
+  return { ok: true as const, members, staff: staff.map(({ id, name }) => ({ id, name })) };
+}
+
+export async function saveEvaluationAccessSettingsAction(input: EvaluationAccessMember[]) {
+  const auth = await assertEvaluationAdmin();
+  if (!auth.ok) return auth;
+  let members: EvaluationAccessMember[];
+  try {
+    members = normalizeEvaluationAccess(input);
+  } catch {
+    return { ok: false as const, message: "権限の選択内容が不正です。" };
   }
-  return {
-    ok: true,
-    session: { name: session.name, employeeId: session.employeeId || session.id || "" },
-  };
+  if (!members.some((member) => member.employeeId === auth.session.employeeId)) {
+    return { ok: false as const, message: "操作中のご自身の権限は削除できません。他の権限者に依頼してください。" };
+  }
+  if (!members.some((member) => member.role === "primary") || !members.some((member) => member.role === "final")) {
+    return { ok: false as const, message: "一次承認者と最終承認者をそれぞれ1名以上設定してください。" };
+  }
+  const staff = await listStaff();
+  const validIds = new Set(staff.map((member) => member.id));
+  const existingIds = new Set((await getEvaluationAccess()).map((member) => member.employeeId));
+  if (members.some((member) => !validIds.has(member.employeeId) && !existingIds.has(member.employeeId))) {
+    return { ok: false as const, message: "存在しないスタッフが選択されています。" };
+  }
+  try {
+    await saveEvaluationAccess(members);
+  } catch {
+    return { ok: false as const, message: "権限の保存に失敗しました。再度お試しください。" };
+  }
+  revalidatePath("/evaluations");
+  revalidatePath("/features");
+  return { ok: true as const };
 }
 
 // ---- 期間 ----
 
 export async function createEvaluationPeriodAction(
   year: number,
-  quarter: 1 | 2 | 3 | 4
+  cool: EvaluationCool
 ): Promise<
   { ok: true; period: EvaluationPeriod } | { ok: false; message: string }
 > {
   const auth = await assertEvaluationAdmin();
   if (!auth.ok) return auth;
+  if (!Number.isInteger(year) || year < 2020 || year > 2100 || ![1, 2, 3].includes(cool)) {
+    return { ok: false, message: "対象年・クールを正しく選択してください" };
+  }
 
-  const period = await saveEvaluationPeriod({ year, quarter });
+  const period = await saveEvaluationPeriod({ year, cool });
   revalidatePath("/evaluations");
   return { ok: true, period };
 }
@@ -71,12 +119,41 @@ export async function listEvaluationPeriodsAction(): Promise<EvaluationPeriod[]>
   return listEvaluationPeriods();
 }
 
+export async function saveEvaluationRosterOrderAction(orderedIds: string[]) {
+  const auth = await assertEvaluationAdmin();
+  if (!auth.ok) return auth;
+  const staff = await listStaff();
+  const validIds = new Set(staff.map((member) => member.id));
+  const order = Array.from(new Set(orderedIds.filter((id) => typeof id === "string" && validIds.has(id))));
+  try {
+    await saveEvaluationRosterOrder(order);
+  } catch {
+    return { ok: false as const, message: "並び順の保存に失敗しました" };
+  }
+  revalidatePath("/evaluations");
+  return { ok: true as const, order };
+}
+
 // ---- 評価レコード ----
 
 function parseNumber(value: string | undefined | null): number {
   if (!value) return 0;
   const m = String(value).replace(/[¥,]/g, "").match(/-?\d+(\.\d+)?/);
   return m ? parseFloat(m[0]) : 0;
+}
+
+function parseOptionalNumber(value: string | undefined | null): number | undefined {
+  if (value === undefined || value === null || !String(value).trim()) return undefined;
+  const match = String(value).replace(/[¥,]/g, "").match(/-?\d+(\.\d+)?/);
+  return match ? Number(match[0]) : undefined;
+}
+
+function firstNumber(...values: (string | undefined)[]): number {
+  for (const value of values) {
+    const parsed = parseOptionalNumber(value);
+    if (parsed !== undefined) return parsed;
+  }
+  return 0;
 }
 
 export async function getEvaluationRecordsAction(
@@ -145,7 +222,7 @@ export async function generateEvaluationRecordsAction(
   for (const r of allGoalRecords) {
     if (r.status !== "approved") continue;
     const ym = periodFromTitle(r.title);
-    if (!ym || !monthsInclude(periodId, ym)) continue;
+    if (!ym || !period.months.includes(ym)) continue;
     const key = `${r.kind}::${r.employeeId || r.ownerId}::${ym}`;
     const prev = latestByKindEmployeeMonth.get(key);
     if (!prev || r.updatedAt > prev.updatedAt) latestByKindEmployeeMonth.set(key, r);
@@ -156,22 +233,22 @@ export async function generateEvaluationRecordsAction(
     return latestByKindEmployeeMonth.get(`${kind}::${employeeId}::${ym}`);
   }
 
-  /** 定量の月別エントリをシートから取り出す */
-  function quantEntriesFromSheet(
-    answers: Record<string, string>,
-    weight: { otherType: string }
-  ) {
-    const companyTarget = parseNumber(answers.company_value);
-    const companyResult = parseNumber(answers.company_result);
-    const otherTarget =
-      weight.otherType === "team"
-        ? parseNumber(answers.team_value) || parseNumber(answers.team_deadline)
-        : parseNumber(answers.personal_value);
-    const otherResult =
-      weight.otherType === "team"
-        ? parseNumber(answers.team_result) || parseNumber(answers.monthly_result1)
-        : parseNumber(answers.personal_result) || parseNumber(answers.monthly_result1);
-    return { companyTarget, companyResult, otherTarget, otherResult };
+  /** 定量の月別エントリをシートから取り出す。明示された0も欠落させない。 */
+  function quantEntriesFromSheet(answers: Record<string, string>) {
+    return {
+      company: {
+        target: parseNumber(answers.company_value),
+        result: parseNumber(answers.company_result),
+      },
+      personal: {
+        target: parseNumber(answers.personal_value),
+        result: firstNumber(answers.personal_result, answers.monthly_result1),
+      },
+      team: {
+        target: firstNumber(answers.team_value, answers.team_deadline),
+        result: firstNumber(answers.team_result, answers.monthly_result1),
+      },
+    };
   }
 
   /** 定性の能力項目①〜⑤の点数をシートから取り出す（一次評価優先、なければ自己評価） */
@@ -198,7 +275,6 @@ export async function generateEvaluationRecordsAction(
     const stage = stageForGrade(stageGrade);
     const teamCode = teamCodeForDepartment(emp.team || emp.department);
     const teamLabel = TEAM_LABELS[teamCode];
-    const weight = quantWeightFor(teamCode, stageGrade);
 
     const existingRecord = existingByEmployee.get(emp.id);
 
@@ -213,31 +289,26 @@ export async function generateEvaluationRecordsAction(
 
     // ---- 月別データをシートから収集 ----
     const companyMonthly: Record<string, { target: number; result: number }> = {};
-    const otherMonthly: Record<string, { target: number; result: number }> = {};
+    const personalMonthly: Record<string, { target: number; result: number }> = {};
+    const teamMonthly: Record<string, { target: number; result: number }> = {};
     const qualMonthly: Record<number, Record<string, number>> = {};
     const sourceRecordIds: string[] = [];
     for (const ym of period.months) {
       const quantSheet = sheetFor("quantitative", emp.id, ym);
       if (quantSheet) {
         sourceRecordIds.push(quantSheet.id);
-        const { companyTarget, companyResult, otherTarget, otherResult } =
-          quantEntriesFromSheet(quantSheet.answers || {}, weight);
-        if (companyTarget > 0 || companyResult > 0) {
-          companyMonthly[ym] = { target: companyTarget, result: companyResult };
-        }
-        if (otherTarget > 0 || otherResult > 0) {
-          otherMonthly[ym] = { target: otherTarget, result: otherResult };
-        }
+        const entries = quantEntriesFromSheet(quantSheet.answers || {});
+        companyMonthly[ym] = entries.company;
+        personalMonthly[ym] = entries.personal;
+        teamMonthly[ym] = entries.team;
       }
       const qualSheet = sheetFor("qualitative", emp.id, ym);
       if (qualSheet) {
         sourceRecordIds.push(qualSheet.id);
         const scores = qualScoresFromSheet(qualSheet.answers || {});
         scores.forEach((score, i) => {
-          if (score > 0) {
-            if (!qualMonthly[i]) qualMonthly[i] = {};
-            qualMonthly[i][ym] = score;
-          }
+          if (!qualMonthly[i]) qualMonthly[i] = {};
+          qualMonthly[i][ym] = score;
         });
       }
     }
@@ -255,7 +326,9 @@ export async function generateEvaluationRecordsAction(
         currentSalary,
         quantitative: {
           companyMonthly,
-          otherMonthly,
+          otherMonthly: {},
+          personalMonthly,
+          teamMonthly,
           sourceRecordIds,
         },
         qualitative: [0, 1, 2, 3, 4].map((i) => ({
@@ -287,13 +360,21 @@ export async function generateEvaluationRecordsAction(
     }
 
     const q = next.quantitative;
+    const existingPersonal = q.personalMonthly || {};
+    const existingTeam = q.teamMonthly || {};
+    q.personalMonthly = existingPersonal;
+    q.teamMonthly = existingTeam;
     for (const ym of period.months) {
       if (!q.companyMonthly[ym] && companyMonthly[ym]) {
         q.companyMonthly[ym] = companyMonthly[ym];
         changed = true;
       }
-      if (!q.otherMonthly[ym] && otherMonthly[ym]) {
-        q.otherMonthly[ym] = otherMonthly[ym];
+      if (!existingPersonal[ym] && personalMonthly[ym]) {
+        existingPersonal[ym] = personalMonthly[ym];
+        changed = true;
+      }
+      if (!existingTeam[ym] && teamMonthly[ym]) {
+        existingTeam[ym] = teamMonthly[ym];
         changed = true;
       }
     }
@@ -321,7 +402,7 @@ export async function generateEvaluationRecordsAction(
     if (qualitative.length !== next.qualitative.length) changed = true;
     next.qualitative = qualitative;
 
-    if (changed && next.status !== "confirmed") {
+    if (changed && next.status === "draft") {
       updatedRecords.push(next);
       updatedCount++;
     }
@@ -331,14 +412,6 @@ export async function generateEvaluationRecordsAction(
   await Promise.all(updatedRecords.map((r) => saveEvaluationRecord(r)));
   revalidatePath("/evaluations");
   return { ok: true, created: newRecords.length, updated: updatedCount };
-}
-
-function monthsInclude(periodId: string, ym: string): boolean {
-  // periodId = "2026-q3" → months = monthsForQuarter(2026, 3)
-  const m = /^(\d{4})-q([1-4])$/.exec(periodId);
-  if (!m) return false;
-  const months = monthsForQuarter(Number(m[1]), Number(m[2]) as 1 | 2 | 3 | 4);
-  return months.includes(ym);
 }
 
 export async function saveEvaluationRecordAction(
@@ -352,6 +425,25 @@ export async function saveEvaluationRecordAction(
   if (existing.status === "confirmed") {
     return { ok: false, message: "確定済みの評価は編集できません" };
   }
+  for (const [itemIndex, item] of (record.qualitative || []).entries()) {
+    for (const [month, score] of Object.entries(item.monthlyScores || {})) {
+      const previous = existing.qualitative[itemIndex]?.monthlyScores?.[month];
+      if (!Number.isFinite(score) || ((score !== 0 && score !== 10) && score !== previous)) {
+        return { ok: false, message: "定性評価は0または10から選択してください" };
+      }
+    }
+  }
+  const monthlyGroups = [
+    record.quantitative?.companyMonthly,
+    record.quantitative?.otherMonthly,
+    record.quantitative?.personalMonthly,
+    record.quantitative?.teamMonthly,
+  ];
+  if (monthlyGroups.some((group) => Object.values(group || {}).some((entry) =>
+    !Number.isFinite(entry.target) || !Number.isFinite(entry.result)
+  ))) {
+    return { ok: false, message: "定量目標の数値が不正です" };
+  }
   // 期間・従業員などキー項目は既存値を維持（不正な書き換え防止）
   const next = await saveEvaluationRecord({
     ...record,
@@ -359,30 +451,61 @@ export async function saveEvaluationRecordAction(
     employeeId: existing.employeeId,
     employeeName: existing.employeeName,
     status: "draft",
+    primaryApprovedAt: undefined,
+    primaryApprovedBy: undefined,
+    returnedAt: existing.returnedAt,
+    returnedBy: existing.returnedBy,
+    confirmedAt: undefined,
+    confirmedBy: undefined,
+    finalSalary: undefined,
+    finalResult: undefined,
+    finalComment: existing.finalComment,
+    sharedAt: undefined,
+    sharedBy: undefined,
     createdAt: existing.createdAt,
   });
   revalidatePath("/evaluations");
+  revalidatePath("/mypage");
   return { ok: true, record: next };
 }
 
 export async function finalizeEvaluationRecordAction(
-  recordId: string
+  recordId: string,
+  finalComment = "",
 ): Promise<{ ok: true; record: EvaluationRecord } | { ok: false; message: string }> {
   const auth = await assertEvaluationAdmin();
   if (!auth.ok) return auth;
 
   const existing = await getEvaluationRecord(recordId);
   if (!existing) return { ok: false, message: "対象の評価レコードが見つかりません" };
-  if (existing.status === "confirmed") {
-    return { ok: false, message: "すでに確定済みです" };
+  const nextStatus = nextEvaluationApprovalStatus(existing.status, auth.session.role);
+  if (!nextStatus) {
+    if (existing.status === "confirmed") return { ok: false, message: "すでに最終承認済みです" };
+    if (!auth.session.role) return { ok: false, message: "このアカウントには承認権限がありません" };
+    if (existing.status === "draft") return { ok: false, message: "一次承認者のみ承認できます" };
+    return { ok: false, message: "最終承認者のみ承認できます" };
+  }
+
+  const now = new Date().toISOString();
+  if (nextStatus === "primary_approved") {
+    const next = await saveEvaluationRecord({
+      ...existing,
+      status: nextStatus,
+      primaryApprovedAt: now,
+      primaryApprovedBy: auth.session.name,
+      returnedAt: undefined,
+      returnedBy: undefined,
+    });
+    revalidatePath("/evaluations");
+    return { ok: true, record: next };
   }
 
   const { computeEvaluation } = await import("@/lib/evaluationEngine");
   const period = await getEvaluationPeriod(existing.periodId);
-  const months = period?.months || monthsForQuarter(2026, 1);
-  const computed = computeEvaluation(existing, months);
+  if (!period) return { ok: false, message: "対象期間が見つかりません" };
+  const computed = computeEvaluation(existing, period.months);
 
-  // 確定時、スタッフマスターの評価ランクを新しいランクに更新する
+  // 最終承認時、スタッフマスターの評価ランクを新しいランクに更新する
   try {
     const emp = await getStaff(existing.employeeId);
     if (emp && emp.evaluationRank !== computed.rank.rank) {
@@ -399,10 +522,52 @@ export async function finalizeEvaluationRecordAction(
     status: "confirmed",
     currentRank: existing.currentRank,
     finalSalary: computed.finalSalary,
-    confirmedAt: new Date().toISOString(),
+    finalResult: createFinalEvaluationResult(computed),
+    finalComment: typeof finalComment === "string" ? finalComment.trim().slice(0, 4000) : "",
+    sharedAt: undefined,
+    sharedBy: undefined,
+    confirmedAt: now,
     confirmedBy: auth.session.name,
   });
   revalidatePath("/evaluations");
+  revalidatePath("/mypage");
+  return { ok: true, record: next };
+}
+
+export async function shareEvaluationRecordAction(
+  recordId: string,
+): Promise<{ ok: true; record: EvaluationRecord } | { ok: false; message: string }> {
+  const auth = await assertEvaluationAdmin();
+  if (!auth.ok) return auth;
+  if (auth.session.role !== "final") return { ok: false, message: "最終承認者のみ本人に共有できます" };
+  const existing = await getEvaluationRecord(recordId);
+  if (!existing) return { ok: false, message: "対象の評価レコードが見つかりません" };
+  if (existing.sharedAt) return { ok: true, record: existing };
+  let shareTarget = existing;
+  if (!shareTarget.finalResult && shareTarget.status === "confirmed") {
+    const { computeEvaluation } = await import("@/lib/evaluationEngine");
+    const period = await getEvaluationPeriod(shareTarget.periodId);
+    const computed = computeEvaluation(shareTarget, period?.months ?? []);
+    shareTarget = {
+      ...shareTarget,
+      finalResult: { ...createFinalEvaluationResult(computed), finalSalary: shareTarget.finalSalary ?? computed.finalSalary },
+    };
+  }
+  let next: EvaluationRecord;
+  try {
+    next = shareableEvaluationRecord(shareTarget, auth.session.role, auth.session.name, new Date().toISOString());
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "共有できません" };
+  }
+  await saveEvaluationRecord(next);
+  try {
+    await saveEvaluationNotification(createEvaluationShareNotification(next));
+  } catch {
+    await saveEvaluationRecord(existing);
+    return { ok: false, message: "通知の作成に失敗したため共有できませんでした" };
+  }
+  revalidatePath("/evaluations");
+  revalidatePath("/mypage");
   return { ok: true, record: next };
 }
 
@@ -411,6 +576,7 @@ export async function reopenEvaluationRecordAction(
 ): Promise<{ ok: true; record: EvaluationRecord } | { ok: false; message: string }> {
   const auth = await assertEvaluationAdmin();
   if (!auth.ok) return auth;
+  if (auth.session.role !== "final") return { ok: false, message: "最終承認者のみ確定を取り消せます" };
 
   const existing = await getEvaluationRecord(recordId);
   if (!existing) return { ok: false, message: "対象の評価レコードが見つかりません" };
@@ -418,13 +584,34 @@ export async function reopenEvaluationRecordAction(
   const next = await saveEvaluationRecord({
     ...existing,
     status: "draft",
+    primaryApprovedAt: undefined,
+    primaryApprovedBy: undefined,
+    returnedAt: new Date().toISOString(),
+    returnedBy: auth.session.name,
     finalSalary: undefined,
+    finalResult: undefined,
+    sharedAt: undefined,
+    sharedBy: undefined,
     confirmedAt: undefined,
     confirmedBy: undefined,
   });
   revalidatePath("/evaluations");
+  revalidatePath("/mypage");
   return { ok: true, record: next };
 }
+
+export type EvaluationStaffInfo = {
+  id: string;
+  name: string;
+  photo: string;
+  employmentType: string;
+};
+
+export type EvaluationApproverInfo = {
+  employeeId: string;
+  name: string;
+  photo: string;
+};
 
 /** 現在フォーカス中の期間とその評価レコードを一括取得（ページ初期表示用） */
 export async function getEvaluationPageDataAction(): Promise<{
@@ -432,23 +619,49 @@ export async function getEvaluationPageDataAction(): Promise<{
   records: EvaluationRecord[];
   currentPeriodId: string | null;
   isAdmin: boolean;
+  staff: EvaluationStaffInfo[];
+  order: string[];
+  primaryApprovers: EvaluationApproverInfo[];
+  finalApprovers: EvaluationApproverInfo[];
 }> {
   const isAdmin = await isEvaluationAdmin();
-  if (!isAdmin) return { periods: [], records: [], currentPeriodId: null, isAdmin };
-
-  const periods = await listEvaluationPeriods();
-  if (periods.length === 0) {
-    return { periods, records: [], currentPeriodId: null, isAdmin };
+  if (!isAdmin) {
+    return {
+      periods: [], records: [], currentPeriodId: null, isAdmin, staff: [], order: [],
+      primaryApprovers: [], finalApprovers: [],
+    };
   }
-  const current = await findEvaluationPeriod(
-    periods[0].year,
-    periods[0].quarter
-  );
-  const records = await listEvaluationRecords(current?.id || periods[0].id);
+
+  const [periods, staff, access, order] = await Promise.all([
+    listEvaluationPeriods(),
+    listStaff(),
+    getEvaluationAccess(),
+    getEvaluationRosterOrder(),
+  ]);
+  const currentPeriodId = periods[0]?.id ?? null;
+  const records = currentPeriodId ? await getEvaluationRecordsAction(currentPeriodId) : [];
+  const staffInfo = staff.map((member) => ({
+    id: member.id,
+    name: member.name,
+    photo: member.photo || "",
+    employmentType: member.employmentType || "",
+  }));
+  const staffById = new Map(staff.map((member) => [member.id, member]));
+  const approvers = (role: EvaluationApprovalRole) => access
+    .filter((member) => member.role === role)
+    .map((member) => ({
+      employeeId: member.employeeId,
+      name: staffById.get(member.employeeId)?.name || member.employeeId,
+      photo: staffById.get(member.employeeId)?.photo || "",
+    }));
   return {
     periods,
     records,
-    currentPeriodId: current?.id || periods[0].id,
+    currentPeriodId,
     isAdmin,
+    staff: staffInfo,
+    order,
+    primaryApprovers: approvers("primary"),
+    finalApprovers: approvers("final"),
   };
 }

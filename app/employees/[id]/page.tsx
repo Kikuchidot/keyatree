@@ -14,6 +14,7 @@ import BravoButton from "@/components/BravoButton";
 import SeedGoalData from "@/components/goal-navigator/SeedGoalData";
 import EmployeeMvgHistory from "@/components/mvg/EmployeeMvgHistory";
 import ApprovalNoticePanel from "@/components/goal-navigator/ApprovalNoticePanel";
+import MvgCampaignBanner from "@/components/mvg/MvgCampaignBanner";
 
 type SessionInfo = {
   id?: string;
@@ -24,7 +25,7 @@ type SessionInfo = {
 
 function parseCookieSession(): SessionInfo | null {
   if (typeof document === "undefined") return null;
-  const match = document.cookie.match(/kt_session=([^;]+)/);
+  const match = document.cookie.match(/kt_display_session=([^;]+)/);
   if (!match) return null;
   try {
     return JSON.parse(decodeURIComponent(match[1])) as SessionInfo;
@@ -122,6 +123,10 @@ export default function EmployeePage() {
     <div className="min-h-screen bg-gray-50">
       {/* グリーティングバナー */}
       <GreetingBanner employee={employee} />
+
+      <div className="max-w-5xl mx-auto px-4 pt-5">
+        <MvgCampaignBanner />
+      </div>
 
       {/* 社内通知ティッカー */}
       <NewsTicker />

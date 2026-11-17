@@ -20,7 +20,7 @@ type Session = {
 
 function parseCookieSession(): Session | null {
   if (typeof document === "undefined") return null;
-  const match = document.cookie.match(/kt_session=([^;]+)/);
+  const match = document.cookie.match(/kt_display_session=([^;]+)/);
   if (!match) return null;
   try {
     return JSON.parse(decodeURIComponent(match[1]));

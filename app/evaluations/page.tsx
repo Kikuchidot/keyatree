@@ -24,6 +24,12 @@ export default async function EvaluationsRoute() {
       initialRecords={data.records}
       initialPeriodId={data.currentPeriodId}
       userName={auth.session.name}
+      currentEmployeeId={auth.session.employeeId}
+      currentRole={auth.session.role}
+      initialStaff={data.staff}
+      initialOrder={data.order}
+      primaryApprovers={data.primaryApprovers}
+      finalApprovers={data.finalApprovers}
     />
   );
 }

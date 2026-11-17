@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { getSupabaseAdmin, isSupabaseEnabled } from "@/lib/supabaseServer";
+import { verifySignedSessionToken } from "@/lib/sessionToken";
 import { normalizeLegacyAnswers } from "./goalNavigatorLegacy";
 
 /**
@@ -205,28 +206,16 @@ async function listRecords(supabase: Admin): Promise<NavigatorRecord[]> {
 // ---- Session ----
 export async function getServerSession(): Promise<NavigatorSession | null> {
   const cookieStore = await cookies();
-  const raw = cookieStore.get("kt_session")?.value;
-  if (!raw) return null;
-  try {
-    // Cookieは encodeURIComponent(JSON) で保存される。旧形式（未エンコード）も許容。
-    let text = raw;
-    try {
-      text = decodeURIComponent(raw);
-    } catch {
-      text = raw;
-    }
-    const parsed = JSON.parse(text) as NavigatorSession;
-    // 旧cookie（未エンコードのUTF-8）に起因する名前の文字化けを復元
-    if (parsed && typeof parsed.name === "string") {
-      parsed.name = fixMojibake(parsed.name);
-    }
-    if (parsed && typeof parsed.permissionName === "string") {
-      parsed.permissionName = fixMojibake(parsed.permissionName);
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
+  const session = await verifySignedSessionToken(cookieStore.get("kt_session")?.value);
+  if (!session) return null;
+  return {
+    id: session.id,
+    name: session.name,
+    email: session.email,
+    permissionId: session.permissionId,
+    permissionName: session.permissionName,
+    employeeId: session.employeeId,
+  };
 }
 
 export function canApprove(session: NavigatorSession | null) {

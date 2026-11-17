@@ -7,10 +7,10 @@
 export const QUANT_DRAFT_BASE = "keyatree_goal_navigator_draft";
 export const QUAL_DRAFT_BASE = "keyatree_qualitative_goal_navigator_draft";
 
-/** ブラウザの kt_session Cookie からログイン中ユーザーの employeeId を取得する。 */
+/** 表示専用Cookieからログイン中ユーザーの employeeId を取得する。 */
 export function currentEmployeeId(): string {
   if (typeof document === "undefined") return "";
-  const m = document.cookie.match(/(?:^|;\s*)kt_session=([^;]+)/);
+  const m = document.cookie.match(/(?:^|;\s*)kt_display_session=([^;]+)/);
   if (!m) return "";
   try {
     const session = JSON.parse(decodeURIComponent(m[1])) as { employeeId?: string };

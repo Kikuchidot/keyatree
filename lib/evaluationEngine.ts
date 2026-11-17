@@ -1,14 +1,10 @@
 /**
  * 人事評価の算出エンジン（純粋関数・クライアント/サーバー両方で使用可）
  *
- * 算出フロー:
- *  1. 定量（月別）: 各月の全社・個人/チームの目標値/結果値 → 月別達成率（各100%で頭打ち）
- *     四半期達成率 = Σ結果値 / Σ目標値（月別入力がある場合。無い場合は旧形式の合算値でフォールバック）
- *  2. 定量ポイント = 四半期全社達成率 × 全社ウエイト + 四半期個人/チーム達成率 × 相手ウエイト
- *  3. 定性: Σ(項目の月別点数) / (項目数 × 月数 × 10) → 達成率 → ×定性配点(120) → 定性ポイント
- *  4. 総合点 = 定量ポイント + 定性ポイント → 獲得ランク（S〜E）→ 号俸ポイント（+3〜-3）
- *  5. 新号俸 = 現号俸 + 号俸ポイント（ステージ範囲に収める）→ 給料テーブル → ②評価結果基本給
- *  6. ③確定基本給 = ② + 手動調整額
+ * 定量は全社・個人・チームの月別目標/結果から達成率を求める。
+ * 個人とチームは従来の「個人/チーム」配点を共有し、両方に有効な達成率が
+ * ある期間は各50%、片方だけの期間はその項目に100%を配分する。
+ * 目標値0の達成率は0除算を避けて未算出（null）とし、ポイントは加算しない。
  */
 
 import {
@@ -32,17 +28,22 @@ import type {
 export type EvaluationComputed = {
   stage: Stage;
   weight: QuantWeight;
-  /** 月別の全社達成率（%・100%頭打ち。未入力月は null） */
   monthlyCompanyRates: (number | null)[];
-  /** 月別の個人/チーム達成率（%・100%頭打ち。未入力月は null） */
+  monthlyPersonalRates: (number | null)[];
+  monthlyTeamRates: (number | null)[];
+  /** 旧UI・旧データ互換の個人/チーム合成達成率 */
   monthlyOtherRates: (number | null)[];
-  /** 四半期の全社合計（目標・結果） */
   companySum: { target: number; result: number };
-  /** 四半期の個人/チーム合計（目標・結果） */
+  personalSum: { target: number; result: number };
+  teamSum: { target: number; result: number };
   otherSum: { target: number; result: number };
   companyRate: number | null;
+  personalRate: number | null;
+  teamRate: number | null;
   otherRate: number | null;
   companyPoints: number;
+  personalPoints: number;
+  teamPoints: number;
   otherPoints: number;
   quantPoints: number;
   qualItemScores: number[];
@@ -54,28 +55,37 @@ export type EvaluationComputed = {
   totalScore: number;
   rank: RankEntry;
   newGokyu: number;
-  resultSalary: number; // ②評価結果基本給
-  finalSalary: number; // ③確定基本給
-  diffFromCurrent: number; // ③-① 増減
-  adjustment: number; // 評価結果調整額（③-②）
+  resultSalary: number;
+  finalSalary: number;
+  diffFromCurrent: number;
+  adjustment: number;
 };
 
 function monthlyRate(entry: MonthlyTargetResult | undefined): number | null {
-  if (!entry || !entry.target || entry.target <= 0) return null;
+  if (!entry || !Number.isFinite(entry.target) || entry.target <= 0) return null;
   return Math.min((entry.result / entry.target) * 100, 100);
 }
 
 function hasEntry(entry: MonthlyTargetResult | undefined): boolean {
-  return !!entry && (entry.target > 0 || entry.result > 0);
+  return !!entry && Number.isFinite(entry.target) && Number.isFinite(entry.result);
 }
 
 function sumEntries(entries: (MonthlyTargetResult | undefined)[]): { target: number; result: number } {
   const sum = { target: 0, result: 0 };
-  for (const e of entries) {
-    sum.target += e?.target || 0;
-    sum.result += e?.result || 0;
+  for (const entry of entries) {
+    sum.target += entry?.target || 0;
+    sum.result += entry?.result || 0;
   }
   return sum;
+}
+
+function totalRate(sum: { target: number; result: number }): number | null {
+  return sum.target > 0 ? Math.min((sum.result / sum.target) * 100, 100) : null;
+}
+
+function averageRates(rates: (number | null)[]): number | null {
+  const valid = rates.filter((rate): rate is number => rate !== null);
+  return valid.length > 0 ? valid.reduce((sum, rate) => sum + rate, 0) / valid.length : null;
 }
 
 function round1(n: number): number {
@@ -87,7 +97,7 @@ function round2(n: number): number {
 }
 
 export function qualItemScore(item: QualItem, months: string[]): number {
-  return months.reduce((sum, m) => sum + (Number(item.monthlyScores?.[m]) || 0), 0);
+  return months.reduce((sum, month) => sum + (Number(item.monthlyScores?.[month]) || 0), 0);
 }
 
 export function computeEvaluation(
@@ -107,33 +117,40 @@ export function computeEvaluation(
   const weight = quantWeightFor(record.teamCode, record.stageGrade);
   const q = record.quantitative;
 
-  // ---- 定量（月別） ----
-  const companyEntries = months.map((m) => q.companyMonthly?.[m]);
-  const otherEntries = months.map((m) => q.otherMonthly?.[m]);
-  const monthlyCompanyRates = companyEntries.map(monthlyRate);
-  const monthlyOtherRates = otherEntries.map(monthlyRate);
+  const companyEntries = months.map((month) => q.companyMonthly?.[month]);
+  const personalEntries = months.map(
+    (month) => q.personalMonthly?.[month] ?? (weight.otherType === "personal" ? q.otherMonthly?.[month] : undefined),
+  );
+  const teamEntries = months.map(
+    (month) => q.teamMonthly?.[month] ?? (weight.otherType === "team" ? q.otherMonthly?.[month] : undefined),
+  );
 
-  const useCompanyMonthly = companyEntries.some(hasEntry);
-  const useOtherMonthly = otherEntries.some(hasEntry);
-
-  const companySum = useCompanyMonthly
+  const companySum = companyEntries.some(hasEntry)
     ? sumEntries(companyEntries)
     : { target: q.companyTarget || 0, result: q.companyResult || 0 };
-  const otherSum = useOtherMonthly
-    ? sumEntries(otherEntries)
-    : { target: q.otherTarget || 0, result: q.otherResult || 0 };
+  const legacyOtherSum = { target: q.otherTarget || 0, result: q.otherResult || 0 };
+  const personalSum = personalEntries.some(hasEntry)
+    ? sumEntries(personalEntries)
+    : weight.otherType === "personal"
+      ? legacyOtherSum
+      : { target: 0, result: 0 };
+  const teamSum = teamEntries.some(hasEntry)
+    ? sumEntries(teamEntries)
+    : weight.otherType === "team"
+      ? legacyOtherSum
+      : { target: 0, result: 0 };
 
-  const companyRate =
-    companySum.target > 0 ? Math.min((companySum.result / companySum.target) * 100, 100) : null;
-  const otherRate =
-    otherSum.target > 0 ? Math.min((otherSum.result / otherSum.target) * 100, 100) : null;
-
+  const companyRate = totalRate(companySum);
+  const personalRate = totalRate(personalSum);
+  const teamRate = totalRate(teamSum);
+  const otherRate = averageRates([personalRate, teamRate]);
   const companyPoints = companyRate !== null ? companyRate * weight.company : 0;
-  const otherPoints =
-    otherRate !== null && weight.other > 0 ? otherRate * weight.other : 0;
+  const otherDivisor = [personalRate, teamRate].filter((rate) => rate !== null).length || 1;
+  const personalPoints = personalRate !== null ? (personalRate * weight.other) / otherDivisor : 0;
+  const teamPoints = teamRate !== null ? (teamRate * weight.other) / otherDivisor : 0;
+  const otherPoints = personalPoints + teamPoints;
   const quantPoints = companyPoints + otherPoints;
 
-  // ---- 定性 ----
   const items = record.qualitative || [];
   const qualItemMax = months.length * QUALITATIVE_MONTHLY_MAX;
   const qualItemScores = items.map((item) => qualItemScore(item, months));
@@ -142,26 +159,42 @@ export function computeEvaluation(
   const qualRate = qualMax > 0 ? (qualScore / qualMax) * 100 : null;
   const qualPoints = qualRate !== null ? (qualRate / 100) * QUALITATIVE_MAX_POINTS : 0;
 
-  // ---- 総合 → 号俸 → 基本給 ----
   const totalScore = quantPoints + qualPoints;
   const rank = rankForScore(totalScore);
-
   const currentGokyu = clampGokyu(stage, record.currentGokyu);
   const newGokyu = clampGokyu(stage, currentGokyu + rank.gokyuPoints);
   const resultSalary = salaryForGokyu(stage, newGokyu);
   const adjustment = Number(record.adjustment) || 0;
   const finalSalary = resultSalary + adjustment;
 
+  const monthlyCompanyRates = companyEntries.map(monthlyRate);
+  const monthlyPersonalRates = personalEntries.map(monthlyRate);
+  const monthlyTeamRates = teamEntries.map(monthlyRate);
+
   return {
     stage,
     weight,
-    monthlyCompanyRates: monthlyCompanyRates.map((r) => (r !== null ? round1(r) : null)),
-    monthlyOtherRates: monthlyOtherRates.map((r) => (r !== null ? round1(r) : null)),
+    monthlyCompanyRates: monthlyCompanyRates.map((rate) => (rate !== null ? round1(rate) : null)),
+    monthlyPersonalRates: monthlyPersonalRates.map((rate) => (rate !== null ? round1(rate) : null)),
+    monthlyTeamRates: monthlyTeamRates.map((rate) => (rate !== null ? round1(rate) : null)),
+    monthlyOtherRates: months.map((_, index) => {
+      const rate = averageRates([monthlyPersonalRates[index], monthlyTeamRates[index]]);
+      return rate !== null ? round1(rate) : null;
+    }),
     companySum,
-    otherSum,
+    personalSum,
+    teamSum,
+    otherSum: {
+      target: personalSum.target + teamSum.target,
+      result: personalSum.result + teamSum.result,
+    },
     companyRate: companyRate !== null ? round1(companyRate) : null,
+    personalRate: personalRate !== null ? round1(personalRate) : null,
+    teamRate: teamRate !== null ? round1(teamRate) : null,
     otherRate: otherRate !== null ? round1(otherRate) : null,
     companyPoints: round2(companyPoints),
+    personalPoints: round2(personalPoints),
+    teamPoints: round2(teamPoints),
     otherPoints: round2(otherPoints),
     quantPoints: round2(quantPoints),
     qualItemScores,

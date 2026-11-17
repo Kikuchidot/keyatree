@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { getMvgStaffForVotingAction } from "@/lib/mvgActions";
 import VoteModal from "@/components/mvg/VoteModal";
+import MvgCampaignBanner from "@/components/mvg/MvgCampaignBanner";
+import type { MvgEvent } from "@/lib/mvgEventStore";
+import { getMvgScheduleError, MVG_2027_PERIOD, MVG_2027_SCHEDULE } from "@/lib/mvgSchedule";
 
 type SessionInfo = {
   name?: string;
@@ -11,7 +14,7 @@ type SessionInfo = {
 
 function parseCookieSession(): SessionInfo | null {
   if (typeof document === "undefined") return null;
-  const match = document.cookie.match(/kt_session=([^;]+)/);
+  const match = document.cookie.match(/kt_display_session=([^;]+)/);
   if (!match) return null;
   try {
     return JSON.parse(decodeURIComponent(match[1])) as SessionInfo;
@@ -24,22 +27,30 @@ export default function MvgVotePage({
   initialPeriod,
   initialStaff,
   initialPeriods,
+  initialEvent,
 }: {
   initialPeriod: string;
   initialStaff: { id: string; name: string; photo?: string; team?: string }[];
   initialPeriods: string[];
+  initialEvent: MvgEvent | null;
 }) {
   const [period, setPeriod] = useState(initialPeriod);
   const [staff, setStaff] = useState(initialStaff);
   const [periods, setPeriods] = useState(initialPeriods);
+  const [event, setEvent] = useState(initialEvent);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<{ id: string; name: string; photo?: string } | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     setSession(parseCookieSession());
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
   }, []);
+
+  const scheduleError = (period === MVG_2027_PERIOD && getMvgScheduleError(MVG_2027_SCHEDULE, new Date(now))) || getMvgScheduleError(event, new Date(now)) || (!event ? "対象年度のMVGは開催されていません" : null);
 
   const filteredStaff = useMemo(() => {
     const q = search.trim();
@@ -54,6 +65,7 @@ export default function MvgVotePage({
       if (!res.ok) return;
       setStaff(res.staff);
       setPeriods(res.periods);
+      setEvent(res.event);
     });
   }
 
@@ -63,6 +75,7 @@ export default function MvgVotePage({
       const res = await getMvgStaffForVotingAction(next);
       if (!res.ok) return;
       setStaff(res.staff);
+      setEvent(res.event);
     });
   }
 
@@ -87,6 +100,14 @@ export default function MvgVotePage({
           </select>
         </div>
 
+        <MvgCampaignBanner compact />
+
+        {scheduleError ? (
+          <div role="status" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700">
+            {scheduleError}
+          </div>
+        ) : null}
+
         <div className="bg-white rounded-2xl border shadow-sm p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-base font-bold text-gray-800">投票するスタッフを選択</h2>
@@ -109,7 +130,8 @@ export default function MvgVotePage({
                 <button
                   key={s.id}
                   onClick={() => setSelected({ id: s.id, name: s.name, photo: s.photo })}
-                  className="flex flex-col items-center gap-2 rounded-xl border p-3 transition hover:border-emerald-400 hover:bg-emerald-50 text-left"
+                  disabled={Boolean(scheduleError)}
+                  className="flex flex-col items-center gap-2 rounded-xl border p-3 transition hover:border-emerald-400 hover:bg-emerald-50 text-left disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-gray-200 disabled:hover:bg-transparent"
                 >
                   {s.photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -134,6 +156,7 @@ export default function MvgVotePage({
         <VoteModal
           recipient={selected}
           giverName={session.name}
+          period={period}
           onClose={() => setSelected(null)}
           onVoted={() => {
             setSelected(null);

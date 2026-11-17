@@ -1,6 +1,7 @@
 import MvgAdminPage from "@/components/mvg/MvgAdminPage";
 import { assertMvgAdmin } from "@/lib/mvgActions";
 import { listStaff } from "@/lib/staffServerStore";
+import { getDefaultMvgEventPeriod } from "@/lib/mvgEventStore";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -17,12 +18,12 @@ export default async function MvgAdminRoute() {
     );
   }
 
-  const currentYear = new Date().getFullYear().toString();
+  const initialPeriod = await getDefaultMvgEventPeriod();
   const staff = await listStaff();
 
   return (
     <MvgAdminPage
-      initialPeriod={currentYear}
+      initialPeriod={initialPeriod}
       initialStaff={staff.map((s) => ({
         id: s.id,
         name: s.name,

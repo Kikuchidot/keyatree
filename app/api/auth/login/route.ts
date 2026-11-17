@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { findAccountByEmail } from "@/lib/mockAccounts";
 import { findStoredAccountByEmail } from "@/lib/staffServerStore";
+import { createEvaluationSession } from "@/lib/evaluationAuth";
 
 export async function POST(request: Request) {
   try {
@@ -14,8 +14,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "email and password required" }, { status: 400 });
     }
 
-    // 静的アカウント → Supabase保存アカウント の順で検索（メールは大小/空白を無視）
-    const account = findAccountByEmail(trimmed) ?? (await findStoredAccountByEmail(trimmed));
+    const account = await findStoredAccountByEmail(trimmed);
 
     if (!account) {
       return NextResponse.json({ field: "email", message: "このメールアドレスは登録されていません" });
@@ -28,7 +27,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ field: "form", message: "このアカウントは無効化されています。管理者にお問い合わせください" });
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       ok: true,
       account: {
         id: account.id,
@@ -39,6 +38,25 @@ export async function POST(request: Request) {
         employeeId: account.employeeId,
       },
     });
+    const token = await createEvaluationSession(account);
+    if (!token) return NextResponse.json({ error: "セッションを発行できませんでした" }, { status: 500 });
+    const cookieOptions = {
+      secure: new URL(request.url).protocol === "https:",
+      sameSite: "lax" as const,
+      path: "/",
+      maxAge: 8 * 60 * 60,
+    };
+    response.cookies.set("kt_session", token, { ...cookieOptions, httpOnly: true });
+    response.cookies.set("kt_eval_session", token, { ...cookieOptions, httpOnly: true });
+    response.cookies.set("kt_display_session", encodeURIComponent(JSON.stringify({
+      id: account.id,
+      name: account.name,
+      email: account.email,
+      permissionId: account.permissionId,
+      permissionName: account.permissionName,
+      employeeId: account.employeeId,
+    })), { ...cookieOptions, httpOnly: false });
+    return response;
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

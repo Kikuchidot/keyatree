@@ -9,10 +9,10 @@ export type SessionInfo = {
   employeeId?: string;
 };
 
-/** ブラウザの kt_session Cookie からログイン中セッションを取得する（クライアント専用）。 */
+/** 表示専用Cookieからログイン中の表示情報を取得する（権限判定には使用しない）。 */
 export function getClientSession(): SessionInfo | null {
   if (typeof document === "undefined") return null;
-  const m = document.cookie.match(/(?:^|;\s*)kt_session=([^;]+)/);
+  const m = document.cookie.match(/(?:^|;\s*)kt_display_session=([^;]+)/);
   if (!m) return null;
   try {
     return JSON.parse(decodeURIComponent(m[1])) as SessionInfo;

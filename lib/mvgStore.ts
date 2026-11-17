@@ -101,15 +101,15 @@ export async function createVote(input: {
   toEmployeeName: string;
   message: string;
   votedAt: string;
+  period?: string;
 }): Promise<MvgVote> {
   if (input.fromEmployeeId === input.toEmployeeId) {
     throw new Error("自分自身への投票はできません");
   }
-  const period = new Date(input.votedAt).getFullYear().toString();
   const vote: MvgVote = {
     id: crypto.randomUUID(),
-    period,
     ...input,
+    period: input.period ?? new Date(input.votedAt).getFullYear().toString(),
   };
 
   if (isSupabaseEnabled()) {
@@ -198,7 +198,6 @@ export async function updateVote(
   if (input.message !== undefined) updated.message = input.message;
   if (input.votedAt !== undefined) {
     updated.votedAt = input.votedAt;
-    updated.period = new Date(input.votedAt).getFullYear().toString();
   }
   if (isSupabaseEnabled()) {
     const supabase = getSupabaseAdmin();

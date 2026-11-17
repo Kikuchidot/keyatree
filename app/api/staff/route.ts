@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { listStaff, saveStaff, saveAccount } from "@/lib/staffServerStore";
+import { listStaff, saveStaff, saveAccount, listStoredAccounts } from "@/lib/staffServerStore";
+import { mockAccounts } from "@/lib/mockAccounts";
+import { getEvaluationAccessIds } from "@/lib/evaluationAccessStore";
+import { getEvaluationAccessSession } from "@/lib/evaluationAuth";
 import type { Employee } from "@/lib/mockData";
 import type { Account } from "@/lib/mockAccounts";
 
@@ -20,12 +23,22 @@ export async function POST(request: Request) {
     if (!employee?.id) {
       return NextResponse.json({ error: "employee is required" }, { status: 400 });
     }
+    if (account?.email) {
+      const [accessIds, storedAccounts] = await Promise.all([getEvaluationAccessIds(), listStoredAccounts()]);
+      const affected = [...mockAccounts, ...storedAccounts].filter((existing) =>
+        existing.id === account.id || existing.email.toLowerCase() === account.email.toLowerCase()
+      );
+      if ((accessIds.includes(account.employeeId) || affected.some((existing) => accessIds.includes(existing.employeeId))) &&
+          !(await getEvaluationAccessSession())) {
+        return NextResponse.json({ error: "評価権限者のアカウント変更には評価権限が必要です" }, { status: 403 });
+      }
+    }
     const savedStaff = await saveStaff(employee);
     let savedAccount: Account | null = null;
     if (account?.email) {
       savedAccount = await saveAccount(account);
     }
-    return NextResponse.json({ staff: savedStaff, account: savedAccount });
+    return NextResponse.json({ staff: savedStaff, account: savedAccount ? { ...savedAccount, password: undefined } : null });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

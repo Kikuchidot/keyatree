@@ -6,11 +6,13 @@ import { castVoteAction } from "@/lib/mvgActions";
 export default function VoteModal({
   recipient,
   giverName,
+  period,
   onClose,
   onVoted,
 }: {
   recipient: { id: string; name: string; photo?: string };
   giverName: string;
+  period: string;
   onClose: () => void;
   onVoted: () => void;
 }) {
@@ -22,7 +24,7 @@ export default function VoteModal({
   const submit = () => {
     setError("");
     startTransition(async () => {
-      const res = await castVoteAction(recipient.id, message, date);
+      const res = await castVoteAction(recipient.id, message, period, date);
       if (!res.ok) {
         setError(res.message);
         return;

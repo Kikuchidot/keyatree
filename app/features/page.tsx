@@ -2,6 +2,8 @@ import Link from "next/link";
 import { canApprove, getServerSession } from "@/lib/goalNavigatorStore";
 import { isMvgAdmin } from "@/lib/mvgActions";
 import { isGoalAdmin } from "@/lib/goalAccess";
+import { isEvaluationAdmin } from "@/lib/evaluationActions";
+import MvgCampaignBanner from "@/components/mvg/MvgCampaignBanner";
 
 type Feature = {
   id: string;
@@ -169,8 +171,7 @@ export default async function FeaturesPage() {
   const showGoalAssignments = canApprove(session);
   const showAccountsAdmin = isGoalAdmin(session);
   const showMastersAdmin = canApprove(session);
-  const showEvaluationAdmin =
-    session?.permissionId === "admin" || session?.permissionId === "hr_manager";
+  const showEvaluationAdmin = await isEvaluationAdmin();
 
   const grouped = categoryOrder.map((category) => ({
     category,
@@ -188,6 +189,8 @@ export default async function FeaturesPage() {
             必要な機能のカードを選択して、各画面へ移動できます。
           </p>
         </div>
+
+        <MvgCampaignBanner compact />
 
         {grouped.map(({ category, items }) => (
           <section key={category} className="space-y-4">
@@ -533,7 +536,7 @@ export default async function FeaturesPage() {
                           </div>
                         </div>
                         <span className="text-[10px] font-bold px-2 py-1 rounded-full border bg-cyan-100 text-cyan-700 border-cyan-200">
-                          管理者・人事管理者向け
+                          評価権限者のみ
                         </span>
                       </div>
 

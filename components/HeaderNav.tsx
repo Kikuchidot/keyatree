@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import EvaluationNotificationBell from "@/components/evaluations/EvaluationNotificationBell";
 import { fetchMasters, getMasterItems, type MasterItem } from "@/lib/mastersStore";
 
 type Session = {
@@ -15,7 +16,7 @@ type Session = {
 
 function parseCookieSession(): Session | null {
   if (typeof document === "undefined") return null;
-  const match = document.cookie.match(/kt_session=([^;]+)/);
+  const match = document.cookie.match(/kt_display_session=([^;]+)/);
   if (!match) return null;
   try { return JSON.parse(decodeURIComponent(match[1])); }
   catch { return null; }
@@ -82,8 +83,11 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     document.cookie = "kt_session=; path=/; max-age=0";
+    document.cookie = "kt_eval_session=; path=/; max-age=0";
+    document.cookie = "kt_display_session=; path=/; max-age=0";
     router.push("/login");
   };
 
@@ -116,9 +120,10 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
 
         {/* 右側 */}
         <div className="ml-auto flex items-center gap-3">
+          {session?.employeeId && <EvaluationNotificationBell employeeId={session.employeeId} />}
           {session?.employeeId && (
             <Link
-              href={`/employees/${session.employeeId}`}
+              href="/mypage"
               className="text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-full px-3 py-1.5 transition"
             >
               マイページ
@@ -191,7 +196,7 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
                 <div className="py-1">
                   {session.employeeId && (
                     <Link
-                      href={`/employees/${session.employeeId}`}
+                      href="/mypage"
                       onClick={() => setMenuOpen(false)}
                       className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition"
                     >

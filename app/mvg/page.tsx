@@ -1,12 +1,13 @@
 import MvgVotePage from "@/components/mvg/MvgVotePage";
 import { getMvgStaffForVotingAction } from "@/lib/mvgActions";
+import { getDefaultMvgEventPeriod } from "@/lib/mvgEventStore";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function MvgPage() {
-  const currentYear = new Date().getFullYear().toString();
-  const res = await getMvgStaffForVotingAction(currentYear);
+  const initialPeriod = await getDefaultMvgEventPeriod();
+  const res = await getMvgStaffForVotingAction(initialPeriod);
 
   if (!res.ok) {
     return (
@@ -20,9 +21,10 @@ export default async function MvgPage() {
 
   return (
     <MvgVotePage
-      initialPeriod={currentYear}
+      initialPeriod={initialPeriod}
       initialStaff={res.staff}
       initialPeriods={res.periods}
+      initialEvent={res.event}
     />
   );
 }

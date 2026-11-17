@@ -1,6 +1,6 @@
 import { getSupabaseAdmin, isSupabaseEnabled } from "@/lib/supabaseServer";
 import type { Employee } from "@/lib/mockData";
-import type { Account } from "@/lib/mockAccounts";
+import { mockAccounts, type Account } from "@/lib/mockAccounts";
 import { normalizeName } from "@/lib/utils";
 
 /**
@@ -158,5 +158,6 @@ export async function saveAccount(acc: Account): Promise<Account> {
 export async function findStoredAccountByEmail(email: string): Promise<Account | null> {
   const list = await listStoredAccounts();
   const key = email.trim().toLowerCase();
-  return list.find((a) => (a.email ?? "").trim().toLowerCase() === key) ?? null;
+  const matches = list.filter((account) => (account.email ?? "").trim().toLowerCase() === key);
+  return matches.find((account) => mockAccounts.some((fixed) => fixed.id === account.id)) ?? matches[0] ?? null;
 }

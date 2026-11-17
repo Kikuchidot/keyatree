@@ -1,4 +1,5 @@
 import { getSupabaseAdmin, isSupabaseEnabled } from "@/lib/supabaseServer";
+import { getDefaultMvgPeriod } from "@/lib/mvgSchedule";
 
 export type MvgEvent = {
   id: string;
@@ -6,6 +7,8 @@ export type MvgEvent = {
   title: string;
   participantIds: string[];
   isActive: boolean;
+  startAt?: string;
+  endAt?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -55,10 +58,11 @@ async function putJson(
   const blob = new Blob([JSON.stringify(value, null, 2)], {
     type: "application/json",
   });
-  await supabase.storage.from(BUCKET).upload(path, blob, {
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
     upsert: true,
     contentType: "application/json",
   });
+  if (error) throw new Error(error.message);
 }
 
 export async function listMvgEvents(): Promise<MvgEvent[]> {
@@ -106,6 +110,8 @@ export async function saveMvgEvent(input: {
   title: string;
   participantIds: string[];
   isActive?: boolean;
+  startAt?: string;
+  endAt?: string;
 }): Promise<MvgEvent> {
   const now = new Date().toISOString();
   const id = input.id || crypto.randomUUID();
@@ -115,6 +121,8 @@ export async function saveMvgEvent(input: {
     title: input.title,
     participantIds: input.participantIds,
     isActive: input.isActive ?? true,
+    startAt: input.startAt,
+    endAt: input.endAt,
     createdAt: now,
     updatedAt: now,
   };
@@ -154,6 +162,10 @@ export async function setActiveMvgEvent(id: string): Promise<void> {
       .map((e) => saveMvgEvent({ ...e, isActive: false }))
   );
   await saveMvgEvent({ ...target, isActive: true });
+}
+
+export async function getDefaultMvgEventPeriod(): Promise<string> {
+  return getDefaultMvgPeriod(await listMvgEvents());
 }
 
 export async function getMvgEventPeriods(): Promise<string[]> {

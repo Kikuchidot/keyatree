@@ -1,0 +1,110 @@
+.banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #fecdd3;
+  border-radius: 1rem;
+  background: linear-gradient(115deg, #fff1f2 0%, #fff7ed 52%, #ecfdf5 100%);
+  box-shadow: 0 8px 28px rgb(159 18 57 / 8%);
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem;
+}
+
+.icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: 9999px;
+  color: #e11d48;
+  background: rgb(255 255 255 / 80%);
+  box-shadow: 0 4px 14px rgb(225 29 72 / 15%);
+  animation: heart-bounce 2.2s ease-in-out infinite;
+}
+
+.icon svg { width: 1.45rem; height: 1.45rem; }
+.copy { min-width: 0; flex: 1; }
+.title { margin: 0; color: #881337; font-size: 1rem; font-weight: 800; line-height: 1.45; }
+.period { margin: 0.2rem 0 0; color: #9f1239; font-size: 0.75rem; font-weight: 600; }
+.message { margin: 0.35rem 0 0; color: #9f5265; font-size: 0.75rem; }
+
+.countdown {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 0.8rem;
+  padding: 0.55rem 0.85rem;
+  color: #9f1239;
+  background: rgb(255 255 255 / 78%);
+}
+.countdown span { font-size: 0.625rem; font-weight: 700; }
+.countdown strong { font-size: 1rem; white-space: nowrap; }
+
+.action {
+  flex: 0 0 auto;
+  border-radius: 9999px;
+  padding: 0.65rem 1.2rem;
+  color: white;
+  background: #e11d48;
+  box-shadow: 0 4px 12px rgb(225 29 72 / 22%);
+  font-size: 0.875rem;
+  font-weight: 800;
+  transition: transform 160ms ease, background 160ms ease;
+}
+.action:hover { transform: translateY(-1px); background: #be123c; }
+
+.hearts { position: absolute; inset: 0; pointer-events: none; color: #fb7185; opacity: 0.35; }
+.heart { position: absolute; bottom: -1.5rem; width: 0.9rem; height: 0.9rem; animation: heart-float 5s ease-in infinite; }
+.heart:nth-child(1) { left: 6%; animation-delay: -1s; }
+.heart:nth-child(2) { left: 27%; width: 0.65rem; animation-delay: -3.8s; animation-duration: 6s; }
+.heart:nth-child(3) { left: 57%; animation-delay: -2.2s; animation-duration: 5.6s; }
+.heart:nth-child(4) { left: 78%; width: 0.7rem; animation-delay: -4.4s; }
+.heart:nth-child(5) { left: 92%; width: 0.55rem; animation-delay: -0.4s; animation-duration: 6.4s; }
+
+.compact { border-radius: 0.85rem; box-shadow: none; }
+.compact .content { gap: 0.7rem; padding: 0.7rem 0.85rem; }
+.compact .icon { width: 2.1rem; height: 2.1rem; }
+.compact .icon svg { width: 1rem; height: 1rem; }
+.compact .title { font-size: 0.8rem; }
+.compact .period { font-size: 0.65rem; }
+.compact .countdown { padding: 0.35rem 0.6rem; }
+.compact .countdown strong { font-size: 0.8rem; }
+.compact .action { padding: 0.45rem 0.8rem; font-size: 0.75rem; }
+
+@keyframes heart-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-4px) scale(1.06); }
+  60% { transform: translateY(0) scale(0.98); }
+}
+
+@keyframes heart-float {
+  0% { transform: translateY(0) rotate(-8deg); opacity: 0; }
+  18% { opacity: 0.8; }
+  80% { opacity: 0.5; }
+  100% { transform: translateY(-8rem) translateX(1rem) rotate(18deg); opacity: 0; }
+}
+
+@media (max-width: 520px) {
+  .content { flex-wrap: wrap; gap: 0.65rem; padding: 0.85rem; }
+  .icon { width: 2.4rem; height: 2.4rem; }
+  .title { font-size: 0.85rem; }
+  .copy { flex-basis: calc(100% - 3.2rem); }
+  .countdown { margin-left: 3.05rem; flex-direction: row; gap: 0.35rem; padding: 0.35rem 0.65rem; }
+  .action { margin-left: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon, .heart { animation: none; }
+  .hearts { display: none; }
+  .action { transition: none; }
+  .action:hover { transform: none; }
+}

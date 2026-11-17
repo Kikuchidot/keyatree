@@ -14,6 +14,7 @@ import {
 } from "@/lib/mvgActions";
 import type { MvgVote, MvgRankingEntry } from "@/lib/mvgStore";
 import type { MvgEvent } from "@/lib/mvgEventStore";
+import { fromJstDateTimeLocal, toJstDateTimeLocal } from "@/lib/mvgSchedule";
 
 type Staff = { id: string; name: string; photo?: string; team?: string };
 
@@ -52,6 +53,8 @@ export default function MvgAdminPage({
   const [editingEvent, setEditingEvent] = useState<MvgEvent | null>(null);
   const [eventTitle, setEventTitle] = useState("");
   const [eventPeriod, setEventPeriod] = useState(initialPeriod);
+  const [eventStartAt, setEventStartAt] = useState("");
+  const [eventEndAt, setEventEndAt] = useState("");
   const [selectedParticipantIds, setSelectedParticipantIds] = useState<string[]>([]);
 
   const staffMap = useMemo(
@@ -91,6 +94,7 @@ export default function MvgAdminPage({
     const res = await castManualVoteAction(
       selectedRecipient,
       manualMessage,
+      period,
       manualDate
     );
     if (res.ok) {
@@ -144,8 +148,10 @@ export default function MvgAdminPage({
 
   function openNewEventForm() {
     setEditingEvent(null);
-    setEventTitle(`${period}年度 MVG`);
+    setEventTitle(`${period}年度MVG`);
     setEventPeriod(period);
+    setEventStartAt(period === "2027" ? "2026-12-01T00:00" : `${period}-01-01T00:00`);
+    setEventEndAt(period === "2027" ? "2027-11-30T23:59" : `${period}-12-31T23:59`);
     setSelectedParticipantIds(initialStaff.map((s) => s.id));
     setShowEventForm(true);
   }
@@ -154,6 +160,8 @@ export default function MvgAdminPage({
     setEditingEvent(event);
     setEventTitle(event.title);
     setEventPeriod(event.period);
+    setEventStartAt(toJstDateTimeLocal(event.startAt));
+    setEventEndAt(toJstDateTimeLocal(event.endAt));
     setSelectedParticipantIds(event.participantIds);
     setShowEventForm(true);
   }
@@ -174,6 +182,8 @@ export default function MvgAdminPage({
       title: eventTitle.trim(),
       participantIds: selectedParticipantIds,
       isActive: editingEvent?.isActive ?? true,
+      startAt: fromJstDateTimeLocal(eventStartAt),
+      endAt: fromJstDateTimeLocal(eventEndAt, true),
     });
     if (res.ok) {
       setShowEventForm(false);
@@ -222,8 +232,8 @@ export default function MvgAdminPage({
             onChange={(e) => setPeriod(e.target.value)}
             className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-bold text-gray-800 focus:border-emerald-400 focus:outline-none"
           >
-            {Array.from({ length: 5 }).map((_, i) => {
-              const y = (new Date().getFullYear() - i).toString();
+            {Array.from({ length: 6 }).map((_, i) => {
+              const y = (new Date().getFullYear() + 1 - i).toString();
               return (
                 <option key={y} value={y}>
                   {y}年
@@ -293,6 +303,11 @@ export default function MvgAdminPage({
                           <p className="text-xs text-gray-500 mt-1">
                             参加者 {event.participantIds.length} 名
                           </p>
+                          {event.startAt && event.endAt ? (
+                            <p className="text-xs text-gray-500 mt-1">
+                              投票期間: {formatDate(event.startAt)}〜{formatDate(event.endAt)}
+                            </p>
+                          ) : null}
                         </div>
                         <div className="flex items-center gap-2">
                           {!event.isActive && (
@@ -516,8 +531,8 @@ export default function MvgAdminPage({
                   required
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-emerald-400 focus:outline-none"
                 >
-                  {Array.from({ length: 5 }).map((_, i) => {
-                    const y = (new Date().getFullYear() - i).toString();
+                  {Array.from({ length: 6 }).map((_, i) => {
+                    const y = (new Date().getFullYear() + 1 - i).toString();
                     return (
                       <option key={y} value={y}>
                         {y}年
@@ -525,6 +540,29 @@ export default function MvgAdminPage({
                     );
                   })}
                 </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="text-xs font-bold text-gray-600">投票開始日時（JST）</span>
+                  <input
+                    type="datetime-local"
+                    value={eventStartAt}
+                    onChange={(e) => setEventStartAt(e.target.value)}
+                    required
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-emerald-400 focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-bold text-gray-600">投票終了日時（JST）</span>
+                  <input
+                    type="datetime-local"
+                    value={eventEndAt}
+                    onChange={(e) => setEventEndAt(e.target.value)}
+                    required
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-emerald-400 focus:outline-none"
+                  />
+                </label>
               </div>
 
               <div>
