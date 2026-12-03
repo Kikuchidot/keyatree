@@ -1,5 +1,6 @@
 import { getServerSession } from "@/lib/goalNavigatorStore";
-import { mvgNotice, sendResendNotification, talkNotice } from "@/lib/emailNotifications";
+import { sendResendNotification } from "@/lib/emailNotifications";
+import { sampleEmailNotices } from "@/lib/emailNotificationTemplates";
 
 export const maxDuration = 30;
 
@@ -19,11 +20,13 @@ export async function POST(request: Request) {
   try {
     const time = Date.now();
     const results: Record<string, string> = {};
-    const templates = { mention: talkNotice("mention", "", ""), thread: talkNotice("thread", "", ""), mvg: mvgNotice() };
+    const templates = sampleEmailNotices();
     for (const [kind, notice] of Object.entries(templates)) {
-      results[kind] = await sendResendNotification({ apiKey, from }, recipient, {
+      const id = await sendResendNotification({ apiKey, from }, recipient, {
         ...notice, scope: `production-test:${kind}`,
       }, time);
+      if (!id) return new Response(null, { status: 409 });
+      results[kind] = id;
     }
     return Response.json(results, { headers: { "Cache-Control": "private, no-store" } });
   } catch {

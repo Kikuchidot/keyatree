@@ -6,12 +6,11 @@ import { emailNotificationEnabled } from "@/lib/emailNotificationPreference";
 import { listStoredAccounts } from "@/lib/staffServerStore";
 import { isChannelMember, listTalkMessages, type Channel, type Talk, type TalkMessage } from "@/lib/taskChannelStore";
 
-const origin = "https://www.keyaki-ai.com";
+import { mvgNotice, talkNotice, type Notice } from "@/lib/emailNotificationTemplates";
 const windowMs = 5 * 60_000;
 
 type Sender = { id?: string; employeeId?: string; email?: string };
 type Address = Pick<Account, "id" | "employeeId" | "email" | "isActive" | "permissionId">;
-type Notice = { scope: string; subject: string; text: string };
 
 function matches(account: Address, ids: ReadonlySet<string>) {
   return ids.has(account.id) || ids.has(account.employeeId);
@@ -75,24 +74,6 @@ export function notificationKey(email: string, scope: string, time: number) {
   return createHash("sha256").update(JSON.stringify([email, scope, Math.floor(time / windowMs)])).digest("hex");
 }
 
-export function talkNotice(kind: "mention" | "thread", talkId: string, channelId: string, isDm = false): Notice {
-  const query = new URLSearchParams({ [isDm ? "dm" : "channel"]: channelId, talk: talkId });
-  const link = talkId && channelId ? `${origin}/tasks/channels?${query}` : `${origin}/tasks/channels`;
-  return {
-    scope: `${kind}:${talkId}`,
-    subject: kind === "mention" ? "【K.AI】メンションされました" : "【K.AI】参加中のスレッドに返信がありました",
-    text: `${kind === "mention" ? "トークでメンションされました。" : "参加中のスレッドに新しい返信がありました。"}\n\nK.AIを開く：${link}`,
-  };
-}
-
-export function mvgNotice(): Notice {
-  return {
-    scope: "mvg",
-    subject: "【K.AI】MVGの投票が届きました",
-    text: `MVGの投票を受け取りました。\n\nK.AIを開く：${origin}/mvg`,
-  };
-}
-
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export async function sendResendNotification(config: { apiKey: string; from: string }, email: string, notice: Notice, time: number) {
@@ -104,7 +85,7 @@ export async function sendResendNotification(config: { apiKey: string; from: str
         "Content-Type": "application/json",
         "Idempotency-Key": notificationKey(email, notice.scope, time),
       },
-      body: JSON.stringify({ from: config.from, to: [email], subject: notice.subject, text: notice.text }),
+      body: JSON.stringify({ from: config.from, to: [email], subject: notice.subject, text: notice.text, html: notice.html }),
       signal: AbortSignal.timeout(5_000),
     });
     if (response.ok) {
@@ -112,7 +93,11 @@ export async function sendResendNotification(config: { apiKey: string; from: str
       if (!result.id) throw new Error("notification provider response incomplete");
       return result.id;
     }
-    if (response.status !== 429 || attempt > 0) throw new Error("notification provider rejected request");
+    const conflict = response.status === 409 ? await response.json().catch(() => null) : null;
+    if (conflict?.name === "invalid_idempotent_request") return null;
+    if ((response.status !== 429 && conflict?.name !== "concurrent_idempotent_requests") || attempt > 0) {
+      throw new Error("notification provider rejected request");
+    }
     const seconds = Number(response.headers.get("Retry-After"));
     await pause(seconds > 0 ? Math.min(seconds * 1_000, 3_000) : 1_000);
   }
@@ -167,8 +152,10 @@ export function notifyTalkMessage(channel: Channel, talk: Talk, message: TalkMes
     const mentions = chatRecipientIds(message, talk, [], "mention");
     const thread = chatRecipientIds(message, talk, history, "thread");
     for (const id of mentions) thread.delete(id);
-    await deliver(config, talkNotice("mention", talk.id, channel.id, isDm), mentions, sender, time, channel);
-    await deliver(config, talkNotice("thread", talk.id, channel.id, isDm), thread, sender, time, channel);
+    const context = { channelName: channel.name, talkName: talk.name, authorName: message.authorName,
+      text: message.text, messageId: message.id };
+    await deliver(config, talkNotice("mention", talk.id, channel.id, isDm, context), mentions, sender, time, channel);
+    await deliver(config, talkNotice("thread", talk.id, channel.id, isDm, context), thread, sender, time, channel);
   });
 }
 

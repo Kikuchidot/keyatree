@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ALL_MENTION_ID } from "../../lib/mentions.ts";
 import {
-  chatRecipientIds, mvgNotice, notificationKey, selectEmailRecipients, sendResendNotification, talkNotice,
+  chatRecipientIds, notificationKey, selectEmailRecipients, sendResendNotification,
 } from "../../lib/emailNotifications.ts";
 import { emailNotificationEnabled, setEmailNotificationEnabled } from "../../lib/emailNotificationPreference.ts";
+
+import { mvgNotice, talkNotice } from "../../lib/emailNotificationTemplates.ts";
 
 const talk = { id: "talk", members: ["sender", "root", "reply", "observer"].map((id) => ({ id })) };
 const message = (id, authorId, overrides = {}) => ({
@@ -70,8 +72,8 @@ test("mention and thread templates have distinct subjects and link to the reques
   const mention = talkNotice("mention", "talk x", "channel");
   const thread = talkNotice("thread", "talk x", "channel", true);
   assert.notEqual(mention.subject, thread.subject);
-  assert.match(mention.text, /https:\/\/www\.keyaki-ai\.com\/tasks\/channels\?channel=channel&talk=talk\+x$/);
-  assert.match(thread.text, /https:\/\/www\.keyaki-ai\.com\/tasks\/channels\?dm=channel&talk=talk\+x$/);
+  assert.match(mention.text, /https:\/\/www\.keyaki-ai\.com\/tasks\/channels\?channel=channel&talk=talk\+x\n/);
+  assert.match(thread.text, /https:\/\/www\.keyaki-ai\.com\/tasks\/channels\?dm=channel&talk=talk\+x\n/);
 });
 
 test("Resend POST uses one idempotency key per address, scope and five-minute window; MVG omits voter details", async (context) => {
@@ -88,6 +90,38 @@ test("Resend POST uses one idempotency key per address, scope and five-minute wi
   assert.notEqual(request.headers["Idempotency-Key"], notificationKey(address, "talk:r", 123));
   assert.deepEqual(JSON.parse(request.body), {
     from: config.from, to: [address], subject: "【K.AI】MVGの投票が届きました",
-    text: "MVGの投票を受け取りました。\n\nK.AIを開く：https://www.keyaki-ai.com/mvg",
+    text: notice.text, html: notice.html,
   });
+});
+
+test("HTML escapes talk context and caps the excerpt at 100 graphemes", () => {
+  const glyph = "👩‍💻";
+  const notice = talkNotice("thread", "talk", "channel", false, {
+    channelName: "<script>", talkName: "R&D", authorName: "A \"B\"", text: ` < ${glyph.repeat(100)} \n`, messageId: "message&2",
+  });
+  assert.match(notice.html, /&lt;script&gt;/);
+  assert.match(notice.html, /R&amp;D/);
+  assert.match(notice.html, /A &quot;B&quot;/);
+  assert.ok(!notice.html.includes("<script>"));
+  assert.ok(notice.html.includes(`&lt; ${glyph.repeat(98)}…`));
+  assert.ok(notice.text.includes(`msg=message%262`));
+  assert.ok(notice.html.includes("channel=channel&amp;talk=talk&amp;msg=message%262"));
+  assert.ok(notice.html.includes("https://www.keyaki-ai.com/mypage"));
+  assert.match(notice.html, /mso-hide:all;">あなたが参加/);
+  assert.match(notice.html, /prefers-color-scheme:dark/);
+});
+
+test("MVG stays anonymous and keeps the plain-text CTA and settings links", () => {
+  const notice = mvgNotice();
+  assert.doesNotMatch(notice.html + notice.text, /投稿者|投票者|class="panel"/);
+  assert.match(notice.html, /href="https:\/\/www\.keyaki-ai\.com\/mvg"/);
+  assert.match(notice.text, /https:\/\/www\.keyaki-ai\.com\/mypage$/);
+});
+
+test("a changed excerpt within the same window is throttled when Resend reports an existing key", async (context) => {
+  const mock = context.mock.method(globalThis, "fetch", async () => Response.json({ name: "invalid_idempotent_request" }, { status: 409 }));
+  const id = await sendResendNotification({ apiKey: "unit-test-only", from: "K.AI <noreply@example.test>" },
+    "recipient@example.test", talkNotice("mention", "talk", "channel", false, { text: "second" }), 456);
+  assert.equal(id, null);
+  assert.equal(mock.mock.callCount(), 1);
 });
