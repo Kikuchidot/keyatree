@@ -32,7 +32,7 @@ function renderNotice({ scope, subject, label, title, description, link, details
   const contextRows = details.map(([key, value]) =>
     `<tr><td style="padding:3px 12px 3px 0;color:#425d54;font-size:13px;white-space:nowrap;vertical-align:top;">${escape(key)}</td><td class="ink" style="padding:3px 0;color:#18362c;font-size:14px;font-weight:bold;word-break:break-word;overflow-wrap:anywhere;">${escape(value)}</td></tr>`).join("");
   const context = contextRows || excerpt ? `<tr><td class="gutter" style="padding:0 36px 24px;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#eaf7f1" class="panel" style="background-color:#eaf7f1;border-left:4px solid #00b386;border-radius:8px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#eaf7f1" class="panel" style="background-color:#eaf7f1;background-image:linear-gradient(#eaf7f1,#eaf7f1);border-left:4px solid #00b386;border-radius:8px;">
       <tr><td style="padding:14px 16px;">
         ${contextRows ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="width:100%;table-layout:fixed;"><col width="84">${contextRows}</table>` : ""}
         ${excerpt ? `<p class="ink" style="margin:${contextRows ? "10px" : "0"} 0 0;color:#18362c;font-size:15px;line-height:1.65;word-break:break-word;overflow-wrap:anywhere;">${escape(excerpt)}</p>` : ""}
@@ -44,37 +44,27 @@ function renderNotice({ scope, subject, label, title, description, link, details
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>${escape(subject)}</title>
 <style>
-:root { color-scheme: light dark; supported-color-schemes: light dark; }
+:root { color-scheme: light only; supported-color-schemes: light; }
 @media screen and (max-width:480px) {
   .outer { padding:16px 10px !important; }
   .gutter { padding-left:22px !important; padding-right:22px !important; }
   .title { font-size:23px !important; }
 }
-@media (prefers-color-scheme:dark) {
-  .canvas { background-color:#0e1714 !important; }
-  .card { background-color:#182620 !important; border-color:#375348 !important; }
-  .ink { color:#f0faf6 !important; }
-  .muted, .panel td { color:#bbd3c8 !important; }
-  .panel .ink { color:#f0faf6 !important; }
-  .panel { background-color:#22392f !important; }
-  .accent, .footerlink { color:#78e0bc !important; }
-  .footer { border-color:#375348 !important; }
-}
 </style>
 </head>
-<body class="canvas" style="margin:0;padding:0;background-color:#eef5f1;">
+<body class="canvas" style="color-scheme:light only;margin:0;padding:0;background-color:#eef5f1;background-image:linear-gradient(#eef5f1,#eef5f1);">
 <div aria-hidden="true" style="display:none!important;visibility:hidden;opacity:0;overflow:hidden;max-height:0;max-width:0;font-size:1px;line-height:1px;mso-hide:all;">${escape(description)}${"&nbsp;&#8204;".repeat(32)}</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#eef5f1" class="canvas" style="background-color:#eef5f1;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#eef5f1" class="canvas" style="background-color:#eef5f1;background-image:linear-gradient(#eef5f1,#eef5f1);">
 <tr><td align="center" class="outer" style="padding:36px 16px;">
 <!--[if mso]><table role="presentation" width="600" align="center" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" class="card" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #d9e8df;border-radius:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Meiryo,sans-serif;">
-<tr><td bgcolor="#073c2e" class="gutter" style="background-color:#073c2e;padding:22px 36px;border-radius:15px 15px 0 0;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" class="card" style="width:100%;max-width:600px;background-color:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);border:1px solid #d9e8df;border-radius:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Meiryo,sans-serif;">
+<tr><td bgcolor="#073c2e" class="gutter" style="background-color:#073c2e;background-image:linear-gradient(#073c2e,#073c2e);padding:22px 36px;border-radius:15px 15px 0 0;">
 <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
-<td width="40" height="40" align="center" bgcolor="#00b386" style="background-color:#00b386;border-radius:10px;color:#073227;font-size:24px;font-weight:bold;line-height:40px;">K</td>
+<td width="40" height="40" align="center" bgcolor="#00b386" style="background-color:#00b386;background-image:linear-gradient(#00b386,#00b386);border-radius:10px;color:#073227;font-size:24px;font-weight:bold;line-height:40px;">K</td>
 <td style="padding-left:12px;color:#ffffff;font-size:21px;font-weight:bold;letter-spacing:1px;">K.AI</td>
 </tr></table></td></tr>
 <tr><td class="gutter" style="padding:28px 36px 22px;">
@@ -85,7 +75,7 @@ function renderNotice({ scope, subject, label, title, description, link, details
 ${context}
 <tr><td class="gutter" align="center" style="padding:0 36px 28px;">
 <!--[if mso]><v:roundrect href="${escape(link)}" style="height:48px;v-text-anchor:middle;width:224px;" arcsize="18%" stroke="f" fillcolor="#007a57"><w:anchorlock/><center style="font-family:Meiryo,sans-serif;color:#ffffff;font-size:16px;font-weight:bold;">K.AIで確認する</center></v:roundrect><![endif]-->
-<!--[if !mso]><!--><a href="${escape(link)}" style="display:inline-block;background-color:#007a57;border:1px solid #007a57;border-radius:8px;color:#ffffff;font-size:16px;font-weight:bold;line-height:46px;min-width:222px;text-align:center;text-decoration:none;mso-hide:all;">K.AIで確認する</a><!--<![endif]-->
+<!--[if !mso]><!--><a href="${escape(link)}" style="display:inline-block;background-color:#007a57;background-image:linear-gradient(#007a57,#007a57);border:1px solid #007a57;border-radius:8px;color:#ffffff;font-size:16px;font-weight:bold;line-height:46px;min-width:222px;text-align:center;text-decoration:none;mso-hide:all;">K.AIで確認する</a><!--<![endif]-->
 </td></tr>
 <tr><td class="gutter footer muted" align="center" style="padding:18px 36px 22px;border-top:1px solid #d9e8df;color:#425d54;font-size:13px;line-height:1.8;">
 このメールはK.AIから自動送信されています。<br>メール通知は<a class="footerlink" href="${settingsUrl}" style="color:#007252;text-decoration:underline;">マイページ</a>でオフにできます。

@@ -108,7 +108,10 @@ test("HTML escapes talk context and caps the excerpt at 100 graphemes", () => {
   assert.ok(notice.html.includes("channel=channel&amp;talk=talk&amp;msg=message%262"));
   assert.ok(notice.html.includes("https://www.keyaki-ai.com/mypage"));
   assert.match(notice.html, /mso-hide:all;">あなたが参加/);
-  assert.match(notice.html, /prefers-color-scheme:dark/);
+  assert.doesNotMatch(notice.html, /prefers-color-scheme|light dark/);
+  assert.match(notice.html, /name="color-scheme" content="light"/);
+  assert.match(notice.html, /color-scheme: light only/);
+  assert.match(notice.html, /background-image:linear-gradient\(#ffffff,#ffffff\)/);
 });
 
 test("MVG stays anonymous and keeps the plain-text CTA and settings links", () => {
