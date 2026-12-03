@@ -9,15 +9,20 @@ const field = "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 
 const button = "rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium enabled:hover:bg-gray-50 disabled:opacity-50";
 
 function blank(): NewsInput {
-  return { title: "", body: "", date: newsDate(), category: "社内通知", published: false, startsOn: "", endsOn: "" };
+  return { title: "", body: "", date: newsDate(), category: "社内通知", published: true, startsOn: "", endsOn: "" };
 }
 
-function publication(item: NewsEntry) {
+function publication(item: NewsInput) {
   if (!item.published) return "非公開";
   const today = newsDate();
   if (item.startsOn && item.startsOn > today) return "公開待ち";
   if (item.endsOn && item.endsOn < today) return "公開終了";
   return "公開中";
+}
+
+function saveNotice(item: NewsInput) {
+  const status = publication(item);
+  return status === "非公開" ? "NEWSを非公開で保存しました。" : `NEWSを${status}として保存しました。`;
 }
 
 async function readItems(): Promise<NewsEntry[]> {
@@ -69,7 +74,7 @@ export default function NewsManager() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (draft && !busy) void mutate(editing ? "PATCH" : "POST", { ...draft, id: editing }, "NEWSを保存しました。");
+    if (draft && !busy) void mutate(editing ? "PATCH" : "POST", { ...draft, id: editing }, saveNotice(draft));
   }
 
   return (
@@ -102,21 +107,27 @@ export default function NewsManager() {
       <section aria-label="NEWS一覧" className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
         {!items && !error && <p className="p-5 text-sm text-gray-500">読み込み中…</p>}
         {items?.length === 0 && <p className="p-5 text-sm text-gray-500">NEWSはありません。</p>}
-        {items?.map((item) => (
-          <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="min-w-0 flex-1 basis-48">
-              <p className="text-xs font-medium text-gray-600">{publication(item)} · {item.category} · {item.date}</p>
-              <h2 className="mt-1 break-words text-sm font-bold text-gray-900">{item.title}</h2>
-              <p className="mt-1 line-clamp-1 text-xs text-gray-600">{item.body}</p>
-              {(item.startsOn || item.endsOn) && <p className="mt-1 text-xs text-gray-600">公開期間：{item.startsOn || "指定なし"} ～ {item.endsOn || "指定なし"}</p>}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy} className={button} onClick={() => start(item)}>編集</button>
-              <button type="button" disabled={busy || !!draft} className={button} onClick={() => void mutate("PATCH", { ...item, published: !item.published }, "公開設定を更新しました。")}>{item.published ? "非公開にする" : "公開にする"}</button>
-              <button type="button" disabled={busy || !!draft} className={`${button} text-red-700`} onClick={() => { if (window.confirm(`「${item.title}」を削除しますか？`)) void mutate("DELETE", { id: item.id }, "NEWSを削除しました。"); }}>削除</button>
-            </div>
-          </article>
-        ))}
+        {items?.map((item) => {
+          const status = publication(item);
+          return (
+            <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="min-w-0 flex-1 basis-48">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-gray-600">
+                  <span className={`rounded-full px-2 py-0.5 font-semibold ${status === "非公開" ? "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300" : status === "公開中" ? "bg-emerald-100 text-emerald-900" : "bg-gray-100 text-gray-700"}`}>{status}</span>
+                  <span>{item.category} · {item.date}</span>
+                </div>
+                <h2 className="mt-1 break-words text-sm font-bold text-gray-900">{item.title}</h2>
+                <p className="mt-1 line-clamp-1 text-xs text-gray-600">{item.body}</p>
+                {(item.startsOn || item.endsOn) && <p className="mt-1 text-xs text-gray-600">公開期間：{item.startsOn || "指定なし"} ～ {item.endsOn || "指定なし"}</p>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} className={button} onClick={() => start(item)}>編集</button>
+                <button type="button" disabled={busy || !!draft} className={button} onClick={() => { const next = { ...item, published: !item.published }; void mutate("PATCH", next, saveNotice(next)); }}>{item.published ? "非公開にする" : "公開にする"}</button>
+                <button type="button" disabled={busy || !!draft} className={`${button} text-red-700`} onClick={() => { if (window.confirm(`「${item.title}」を削除しますか？`)) void mutate("DELETE", { id: item.id }, "NEWSを削除しました。"); }}>削除</button>
+              </div>
+            </article>
+          );
+        })}
       </section>
     </>
   );
