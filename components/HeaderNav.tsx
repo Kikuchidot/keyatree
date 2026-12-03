@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import EvaluationNotificationBell from "@/components/evaluations/EvaluationNotificationBell";
+import HeaderNotificationBell from "@/components/HeaderNotificationBell";
 import { fetchMasters, getMasterItems, type MasterItem } from "@/lib/mastersStore";
 
 type Session = {
@@ -96,7 +96,7 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
 
   return (
     <header className="bg-white border-b sticky top-0 z-10 shadow-sm">
-      <div className="max-w-5xl mx-auto px-4 h-14 flex items-center gap-3">
+      <div className="max-w-5xl mx-auto px-2 sm:px-4 h-14 flex items-center gap-2 sm:gap-3">
         {/* 戻る */}
         {canGoBack && (
           <button
@@ -109,10 +109,10 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
           </button>
         )}
         {/* ロゴ */}
-        <Link href="/employees" className="w-7 h-7 rounded-lg bg-emerald-500 flex items-center justify-center flex-shrink-0">
+        <Link href="/employees" aria-label="K.AI" className="w-7 h-7 rounded-lg bg-emerald-500 flex items-center justify-center flex-shrink-0">
           <span className="text-white text-xs font-bold">K</span>
         </Link>
-        <Link href="/employees" className="font-bold text-gray-800 text-sm hover:text-emerald-600 transition">K.AI</Link>
+        <Link href="/employees" className="hidden sm:block font-bold text-gray-800 text-sm hover:text-emerald-600 transition">K.AI</Link>
 
         {currentLabel && (
           <>
@@ -122,8 +122,8 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
         )}
 
         {/* 右側 */}
-        <div className="ml-auto flex items-center gap-3">
-          {session?.employeeId && <EvaluationNotificationBell employeeId={session.employeeId} />}
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          {session && <HeaderNotificationBell key={session.id || session.email} accountId={session.id || session.email} />}
           {session?.employeeId && (
             <Link
               href="/mypage"

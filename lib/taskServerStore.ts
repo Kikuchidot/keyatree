@@ -1,5 +1,6 @@
 import { getSupabaseAdmin, isSupabaseEnabled } from "@/lib/supabaseServer";
 import type { FullTask, TaskMember, TaskMessage, TaskStatus, TaskEditInput } from "@/lib/taskStore";
+import { buildNotifications } from "@/lib/taskReminder";
 
 /**
  * タスク（依頼）を Supabase Storage に JSON として永続化する。
@@ -173,11 +174,16 @@ export async function seedTasks(): Promise<void> {
   for (const t of seedData()) await putJson(supabase, itemPath(t.id), t);
 }
 
-async function readAll(): Promise<FullTask[]> {
+async function readAll(initialize = true): Promise<FullTask[]> {
   if (!isSupabaseEnabled()) return Array.from(memory().tasks.values());
   const supabase = getSupabaseAdmin();
-  await ensureBucket(supabase);
+  if (initialize) await ensureBucket(supabase);
   return listJson<FullTask>(supabase, PREFIX);
+}
+
+export async function listTaskNotifications(memberId: string, timezoneOffset: number) {
+  const tasks = await readAll(false);
+  return buildNotifications(tasks.filter((task) => !task.archived), memberId, new Date(), timezoneOffset);
 }
 
 async function write(task: FullTask): Promise<FullTask> {

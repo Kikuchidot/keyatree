@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { getClientSession, sessionMemberId } from "@/lib/clientSession";
 import { apiListTasks, apiSetStatus, apiEditTask, apiAddMessage } from "@/lib/taskClient";
-import { reminderLevel, buildNotifications, type ReminderLevel, type TaskNotification } from "@/lib/taskReminder";
+import { reminderLevel, type ReminderLevel } from "@/lib/taskReminder";
 import { formatDeadline, type FullTask, type TaskStatus } from "@/lib/taskStore";
 
 type LocalTask = {
@@ -291,10 +291,8 @@ export default function TaskAlertPanel() {
   const [meId, setMeId] = useState("");
   const [myTasks, setMyTasks] = useState<LocalTask[]>([]);
   const [teamTasks, setTeamTasks] = useState<LocalTask[]>([]);
-  const [notifications, setNotifications] = useState<TaskNotification[]>([]);
   const [showMyTasks, setShowMyTasks] = useState(false);
   const [showTeamTasks, setShowTeamTasks] = useState(false);
-  const [showNotif, setShowNotif] = useState(true);
 
   const [completeTarget, setCompleteTarget] = useState<string | null>(null);
   const [deadlineTarget, setDeadlineTarget] = useState<string | null>(null);
@@ -307,7 +305,6 @@ export default function TaskAlertPanel() {
     const owned = all.filter((t) => t.ownerId === id);
     setMyTasks(mine.map(toLocal));
     setTeamTasks(owned.map(toLocal));
-    setNotifications(buildNotifications(all, id));
   }, []);
 
   useEffect(() => {
@@ -378,43 +375,6 @@ export default function TaskAlertPanel() {
   return (
     <>
       <div className="max-w-5xl mx-auto px-4 space-y-3 py-4">
-
-        {/* 通知（追いかけ・完了報告） */}
-        {notifications.length > 0 && (
-          <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b bg-gray-50">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-black text-gray-500 tracking-wide uppercase">通知</span>
-                <span className="w-px h-3 bg-gray-300" />
-                <span className="text-sm font-bold text-emerald-600">{notifications.length}件のお知らせ</span>
-              </div>
-              <button onClick={() => setShowNotif(!showNotif)} className="text-xs text-emerald-600 font-semibold hover:underline">
-                {showNotif ? "閉じる" : "表示"}
-              </button>
-            </div>
-            {showNotif && (
-              <div className="p-3 space-y-1.5">
-                {notifications.slice(0, 8).map((n) => {
-                  const cfg = statusConfig[n.level];
-                  return (
-                    <Link key={n.id} href={`/tasks/${n.taskId}`}
-                      className={`flex items-center gap-3 rounded-lg border px-3 py-2 hover:shadow-sm transition ${cfg.bg} ${cfg.border}`}>
-                      <span className={`w-2 h-2 rounded-full flex-shrink-0 ${n.kind === "report" ? "bg-emerald-500" : cfg.dot}`} />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-gray-700 truncate">{n.title}</p>
-                        <p className="text-xs text-gray-400 truncate">{n.detail}</p>
-                      </div>
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${n.kind === "report" ? "bg-emerald-500 text-white" : cfg.badge}`}>
-                        {n.kind === "report" ? "完了報告" : cfg.label}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
         {/* 個人タスク（自分が担当） */}
         <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b bg-gray-50">

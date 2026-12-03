@@ -10,15 +10,19 @@ function startOfDay(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
-export function reminderLevel(task: FullTask, now: Date = new Date()): ReminderLevel {
+export function reminderLevel(task: FullTask, now: Date = new Date(), timezoneOffset?: number): ReminderLevel {
   if (task.status === "completed") return "done";
   if (!task.deadline) return "normal";
   const due = new Date(task.deadline);
   if (Number.isNaN(due.getTime())) return "normal";
-  const today = startOfDay(now);
-  const dueDay = startOfDay(due);
+  const dayLength = 86400000;
+  const offset = (timezoneOffset ?? 0) * 60000;
+  const dayStart = timezoneOffset === undefined ? startOfDay : (date: Date) =>
+    Math.floor((date.getTime() - offset) / dayLength) * dayLength + offset;
+  const today = dayStart(now);
+  const dueDay = dayStart(due);
   const hasTime = task.deadline.includes("T");
-  const dueTs = hasTime ? due.getTime() : dueDay + 86400000 - 1; // 時刻なしは当日末まで
+  const dueTs = hasTime ? due.getTime() : dueDay + dayLength - 1;
   if (dueTs < now.getTime()) return "overdue";
   if (dueDay === today) return "today";
   const diffDays = Math.ceil((dueDay - today) / 86400000);
@@ -44,8 +48,7 @@ export type TaskNotification = {
   at: string;
 };
 
-/** マイページ用の画面内通知フィードを派生生成する。 */
-export function buildNotifications(tasks: FullTask[], meId: string, now: Date = new Date()): TaskNotification[] {
+export function buildNotifications(tasks: FullTask[], meId: string, now: Date = new Date(), timezoneOffset?: number): TaskNotification[] {
   const list: TaskNotification[] = [];
   for (const t of tasks) {
     const iAmAssignee = t.members.some((m) => m.id === meId && m.role !== "owner");
@@ -53,7 +56,7 @@ export function buildNotifications(tasks: FullTask[], meId: string, now: Date = 
 
     // 自分が担当の未完了で追いかけが必要なもの
     if (iAmAssignee) {
-      const lv = reminderLevel(t, now);
+      const lv = reminderLevel(t, now, timezoneOffset);
       if (lv === "overdue" || lv === "today" || lv === "soon") {
         list.push({
           id: `rem-${t.id}`,
