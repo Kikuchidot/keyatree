@@ -70,11 +70,9 @@ function LoginPageContent() {
       }
 
       const account = data.account;
-      // セッションCookieはサーバーが署名して発行する。
-
-      // ログイン後は従来どおり本人のスタッフ詳細マイページを開く。
-      const myPage = account.employeeId ? `/employees/${encodeURIComponent(account.employeeId)}` : redirectTo;
-      router.push(myPage);
+      const fromNotification = redirectTo === "/mvg" || redirectTo === "/tasks/channels" || redirectTo.startsWith("/tasks/channels?");
+      const myPage = account.employeeId ? `/employees/${encodeURIComponent(account.employeeId)}` : "/employees";
+      router.push(fromNotification ? redirectTo : myPage);
     } catch {
       setFormError("通信エラーが発生しました。時間をおいて再度お試しください");
       setLoading(false);

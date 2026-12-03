@@ -24,7 +24,7 @@ export async function middleware(req: NextRequest) {
   }
   if (!session) {
     const loginUrl = new URL("/login", req.url);
-    loginUrl.searchParams.set("redirect", pathname);
+    loginUrl.searchParams.set("redirect", pathname === "/tasks/channels" ? pathname + req.nextUrl.search : pathname);
     const res = NextResponse.redirect(loginUrl);
     res.cookies.delete("kt_session");
     res.cookies.delete("kt_eval_session");
