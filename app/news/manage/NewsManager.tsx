@@ -8,8 +8,8 @@ const endpoint = "/api/news/manage";
 const field = "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900";
 const button = "rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium enabled:hover:bg-gray-50 disabled:opacity-50";
 
-function blank(order: number): NewsInput {
-  return { title: "", body: "", date: newsDate(), category: "社内通知", order, published: false, startsOn: "", endsOn: "" };
+function blank(): NewsInput {
+  return { title: "", body: "", date: newsDate(), category: "社内通知", published: false, startsOn: "", endsOn: "" };
 }
 
 function publication(item: NewsEntry) {
@@ -44,7 +44,7 @@ export default function NewsManager() {
 
   function start(item?: NewsEntry) {
     setEditing(item?.id ?? null);
-    setDraft(item ?? blank(Math.min(99999, Math.max(0, ...(items ?? []).map(({ order }) => order)) + 10)));
+    setDraft(item ?? blank());
     setError("");
     setNotice("");
   }
@@ -75,7 +75,7 @@ export default function NewsManager() {
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-gray-600">マイページでは掲載日の新しい順に表示します。同じ日付のNEWSは表示順の数字が小さいものが先です。公開期間は日本時間で、終了日を含みます。</p>
+        <p className="text-sm text-gray-600">掲載日の新しい順に表示します。同じ日は、作成・更新が新しいものが先です。公開期間は日本時間で、終了日を含みます。</p>
         <button type="button" className="whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy || !items} onClick={() => start()}>＋ NEWSを追加</button>
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
@@ -91,7 +91,6 @@ export default function NewsManager() {
             <label className="text-sm">掲載日<input type="date" className={field} required value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></label>
             <label className="text-sm">公開開始日（任意）<input type="date" className={field} value={draft.startsOn} onChange={(e) => setDraft({ ...draft, startsOn: e.target.value })} /></label>
             <label className="text-sm">公開終了日（任意）<input type="date" className={field} min={draft.startsOn || undefined} value={draft.endsOn} onChange={(e) => setDraft({ ...draft, endsOn: e.target.value })} /></label>
-            <label className="text-sm">表示順<input type="number" className={field} required min={0} max={99999} value={Number.isNaN(draft.order) ? "" : draft.order} onChange={(e) => setDraft({ ...draft, order: e.target.valueAsNumber })} /></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.published} onChange={(e) => setDraft({ ...draft, published: e.target.checked })} />公開する（保存後に反映）</label>
           </fieldset>
           <div className="flex gap-2">
@@ -106,7 +105,7 @@ export default function NewsManager() {
         {items?.map((item) => (
           <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0 flex-1 basis-48">
-              <p className="text-xs font-medium text-gray-600">{publication(item)} · {item.category} · {item.date} · 表示順 {item.order}</p>
+              <p className="text-xs font-medium text-gray-600">{publication(item)} · {item.category} · {item.date}</p>
               <h2 className="mt-1 break-words text-sm font-bold text-gray-900">{item.title}</h2>
               <p className="mt-1 line-clamp-1 text-xs text-gray-600">{item.body}</p>
               {(item.startsOn || item.endsOn) && <p className="mt-1 text-xs text-gray-600">公開期間：{item.startsOn || "指定なし"} ～ {item.endsOn || "指定なし"}</p>}

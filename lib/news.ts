@@ -8,11 +8,10 @@ export type NewsItem = {
 
 export type NewsInput = Omit<NewsItem, "id"> & {
   published: boolean;
-  order: number;
   startsOn: string;
   endsOn: string;
 };
-export type NewsEntry = NewsInput & { id: string };
+export type NewsEntry = NewsInput & { id: string; updatedAt: string };
 export type NewsRecord = NewsEntry | { id: string; deleted: true };
 
 const originalNews: NewsItem[] = [
@@ -53,8 +52,8 @@ const originalNews: NewsItem[] = [
   },
 ];
 
-export const initialNews: NewsEntry[] = originalNews.map((item, index) => ({
-  ...item, published: true, order: (index + 1) * 10, startsOn: "", endsOn: "",
+export const initialNews: NewsEntry[] = originalNews.map((item) => ({
+  ...item, published: true, startsOn: "", endsOn: "", updatedAt: "",
 }));
 
 export function newsDate(now = Date.now()) {
@@ -68,16 +67,21 @@ function validDate(value: string) {
 
 export function parseNewsInput(value: unknown): NewsInput | null {
   if (!value || typeof value !== "object") return null;
-  const { title, body, date, category, published, order, startsOn, endsOn } = value as Record<string, unknown>;
+  const { title, body, date, category, published, startsOn, endsOn } = value as Record<string, unknown>;
   if (typeof title !== "string" || !title.trim() || title.trim().length > 120 ||
     typeof body !== "string" || !body.trim() || body.trim().length > 4000 ||
     typeof category !== "string" || !category.trim() || category.trim().length > 30 ||
     typeof date !== "string" || !validDate(date) || typeof published !== "boolean" ||
-    typeof order !== "number" || !Number.isInteger(order) || order < 0 || order > 99999 ||
     typeof startsOn !== "string" || (startsOn !== "" && !validDate(startsOn)) ||
     typeof endsOn !== "string" || (endsOn !== "" && !validDate(endsOn)) ||
     (startsOn && endsOn && startsOn > endsOn)) return null;
-  return { title: title.trim(), body: body.trim(), category: category.trim(), date, published, order, startsOn, endsOn };
+  return { title: title.trim(), body: body.trim(), category: category.trim(), date, published, startsOn, endsOn };
+}
+
+function newestFirst(first: NewsEntry, second: NewsEntry) {
+  return second.date.localeCompare(first.date) ||
+    (Date.parse(second.updatedAt) || 0) - (Date.parse(first.updatedAt) || 0) ||
+    first.id.localeCompare(second.id);
 }
 
 export function mergeNews(records: NewsRecord[]): NewsEntry[] {
@@ -86,11 +90,11 @@ export function mergeNews(records: NewsRecord[]): NewsEntry[] {
     if ("deleted" in record) items.delete(record.id);
     else items.set(record.id, record);
   }
-  return [...items.values()].sort((a, b) => a.order - b.order || b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+  return [...items.values()].sort(newestFirst);
 }
 
 export function publishedNews(items: NewsEntry[], today = newsDate()): NewsItem[] {
   return items.filter((item) => item.published && (!item.startsOn || item.startsOn <= today) && (!item.endsOn || item.endsOn >= today))
-    .sort((a, b) => b.date.localeCompare(a.date) || a.order - b.order || a.id.localeCompare(b.id))
+    .sort(newestFirst)
     .map(({ id, title, body, category, date }) => ({ id, title, body, category, date }));
 }

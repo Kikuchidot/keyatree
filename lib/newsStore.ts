@@ -1,6 +1,6 @@
 import "server-only";
 import { getSupabaseAdmin, isSupabaseEnabled } from "@/lib/supabaseServer";
-import { mergeNews, parseNewsInput, type NewsRecord } from "@/lib/news";
+import { mergeNews, parseNewsInput, type NewsEntry, type NewsRecord } from "@/lib/news";
 
 const prefix = "news";
 const state = globalThis as typeof globalThis & { keyatreeNews?: Map<string, NewsRecord> };
@@ -34,7 +34,7 @@ export async function listNews() {
         if (record.deleted === true) return { id, deleted: true };
         const input = parseNewsInput(record);
         if (!input) throw new Error("Invalid NEWS record");
-        return { id, ...input };
+        return { id, ...input, updatedAt: file.updated_at || file.created_at || "" };
       })));
     }
     if (data.length < 100) break;
@@ -42,10 +42,10 @@ export async function listNews() {
   return mergeNews(records);
 }
 
-export async function saveNews(record: NewsRecord) {
+export async function saveNews(record: Omit<NewsEntry, "updatedAt"> | { id: string; deleted: true }) {
   if (!isSupabaseEnabled()) {
     if (process.env.NODE_ENV === "production") throw new Error("NEWS storage is not configured");
-    memory().set(record.id, record);
+    memory().set(record.id, "deleted" in record ? record : { ...record, updatedAt: new Date().toISOString() });
     return;
   }
   const { error } = await storage().upload(`${prefix}/${record.id}.json`, JSON.stringify(record), {

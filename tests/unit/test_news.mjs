@@ -6,8 +6,9 @@ import { canManageNews, isReservedNewsIdentity } from '@/lib/newsAccess';
 test('NEWS starts with the existing five entries and preserves edits and deletions', () => {
   const initial = mergeNews([]);
   assert.deepEqual(initial.map(item => item.id), ['n1', 'n2', 'n3', 'n4', 'n5']);
-  const modified = mergeNews([{ ...initial[3], order: 0 }, { id: 'n1', deleted: true }]);
-  assert.deepEqual(modified.map(item => item.id), ['n4', 'n2', 'n3', 'n5']);
+  const modified = mergeNews([{ ...initial[3], title: "変更済み", order: 0 }, { id: 'n1', deleted: true }]);
+  assert.deepEqual(modified.map(item => item.id), ['n2', 'n3', 'n4', 'n5']);
+  assert.equal(modified[2].title, '変更済み');
 });
 
 test('publication honors Japanese calendar and never sends unpublished content', () => {
@@ -22,7 +23,8 @@ test('publication honors Japanese calendar and never sends unpublished content',
 test('invalid dates, publication state and sorting input are rejected', () => {
   const [item] = mergeNews([]);
   assert.ok(parseNewsInput(item));
-  for (const change of [{ date: '2026-02-30' }, { order: -1 }, { published: 'true' }, { title: ' ' }, { startsOn: '2026-12-03', endsOn: '2026-12-02' }]) {
+  assert.deepEqual(parseNewsInput({ ...item, order: -1 }), parseNewsInput(item));
+  for (const change of [{ date: '2026-02-30' }, { published: 'true' }, { title: ' ' }, { startsOn: '2026-12-03', endsOn: '2026-12-02' }]) {
     assert.equal(parseNewsInput({ ...item, ...change }), null);
   }
 });
