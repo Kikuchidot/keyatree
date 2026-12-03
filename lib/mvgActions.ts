@@ -23,6 +23,7 @@ import {
 } from "@/lib/mvgEventStore";
 import { getServerSession } from "@/lib/goalNavigatorStore";
 import { listStaff } from "@/lib/staffServerStore";
+import { notifyMvgVote } from "@/lib/emailNotifications";
 import { getMvgScheduleError, MVG_2027_PERIOD, MVG_2027_SCHEDULE } from "@/lib/mvgSchedule";
 
 const ADMIN_NAMES = new Set([
@@ -105,6 +106,7 @@ export async function castVoteAction(
     period: votePeriod,
   });
 
+  notifyMvgVote(toEmployeeId, session);
   revalidatePath("/mvg");
   revalidatePath(`/employees/${toEmployeeId}`);
 
@@ -230,6 +232,7 @@ export async function castManualVoteAction(
     period,
   });
 
+  notifyMvgVote(toEmployeeId, { employeeId: auth.session.employeeId });
   revalidatePath("/mvg/admin");
   return { ok: true, vote };
 }

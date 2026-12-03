@@ -12,6 +12,7 @@ import ChatUnreadPanel from "@/components/tasks/ChatUnreadPanel";
 import MonthlyGoalCard from "@/components/MonthlyGoalCard";
 import SeedGoalData from "@/components/goal-navigator/SeedGoalData";
 import EmployeeMvgHistory from "@/components/mvg/EmployeeMvgHistory";
+import EmailNotificationSettings from "@/components/EmailNotificationSettings";
 import ApprovalNoticePanel from "@/components/goal-navigator/ApprovalNoticePanel";
 import MvgCampaignBanner, { MvgVoteLink } from "@/components/mvg/MvgCampaignBanner";
 
@@ -100,6 +101,7 @@ export default function EmployeeMyPage({ id, session, news, sharedEvaluations }:
           </aside>
 
           <div className="flex-1 space-y-5">
+            {session?.id && session.employeeId === id && <EmailNotificationSettings />}
             <ApprovalNoticePanel employeeId={id} />
             <MonthlyGoalCard employeeId={employee.id} monthlyGoal={employee.monthlyGoal} employeeName={employee.name} />
             <SeedGoalData employeeId={id} />

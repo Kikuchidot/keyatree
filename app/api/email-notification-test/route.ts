@@ -1,0 +1,33 @@
+import { getServerSession } from "@/lib/goalNavigatorStore";
+import { mvgNotice, sendResendNotification, talkNotice } from "@/lib/emailNotifications";
+
+export const maxDuration = 30;
+
+const recipient = "otomo.palco.me@gmail.com";
+
+export async function POST(request: Request) {
+  if (process.env.EMAIL_NOTIFICATIONS_ENABLED !== "dot-test") return new Response(null, { status: 404 });
+  const session = await getServerSession();
+  if (request.headers.get("origin") !== "https://www.keyaki-ai.com" ||
+      session?.id !== "acc_otomo" || session.email.trim().toLowerCase() !== recipient) {
+    return new Response(null, { status: 403 });
+  }
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.EMAIL_NOTIFICATION_FROM?.trim();
+  if (!apiKey || !from) return new Response(null, { status: 503 });
+
+  try {
+    const time = Date.now();
+    const results: Record<string, string> = {};
+    const templates = { mention: talkNotice("mention", "", ""), thread: talkNotice("thread", "", ""), mvg: mvgNotice() };
+    for (const [kind, notice] of Object.entries(templates)) {
+      results[kind] = await sendResendNotification({ apiKey, from }, recipient, {
+        ...notice, scope: `production-test:${kind}`,
+      }, time);
+    }
+    return Response.json(results, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    console.warn("[email-notifications] test delivery failed");
+    return new Response(null, { status: 502 });
+  }
+}

@@ -15,6 +15,7 @@ import {
 } from "@/lib/taskChannelStore";
 import { uploadAttachments } from "@/lib/attachmentStorage";
 import { ALL_MENTION_ID, ALL_MENTION_NAME } from "@/lib/mentions";
+import { notifyTalkMessage } from "@/lib/emailNotifications";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -161,6 +162,7 @@ export async function POST(request: Request, ctx: Ctx) {
       quote,
     });
     await saveTalk(talk);
+    notifyTalkMessage(channel, talk, message, session);
     return NextResponse.json({ message });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
