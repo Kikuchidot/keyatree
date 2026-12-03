@@ -74,8 +74,8 @@ export default function NewsManager() {
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-600">表示順は数字が小さいものから。公開期間は日本時間で、終了日を含みます。</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-gray-600">マイページでは掲載日の新しい順に表示します。同じ日付のNEWSは表示順の数字が小さいものが先です。公開期間は日本時間で、終了日を含みます。</p>
         <button type="button" className="whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy || !items} onClick={() => start()}>＋ NEWSを追加</button>
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
@@ -92,7 +92,7 @@ export default function NewsManager() {
             <label className="text-sm">公開開始日（任意）<input type="date" className={field} value={draft.startsOn} onChange={(e) => setDraft({ ...draft, startsOn: e.target.value })} /></label>
             <label className="text-sm">公開終了日（任意）<input type="date" className={field} min={draft.startsOn || undefined} value={draft.endsOn} onChange={(e) => setDraft({ ...draft, endsOn: e.target.value })} /></label>
             <label className="text-sm">表示順<input type="number" className={field} required min={0} max={99999} value={Number.isNaN(draft.order) ? "" : draft.order} onChange={(e) => setDraft({ ...draft, order: e.target.valueAsNumber })} /></label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.published} onChange={(e) => setDraft({ ...draft, published: e.target.checked })} />公開する</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.published} onChange={(e) => setDraft({ ...draft, published: e.target.checked })} />公開する（保存後に反映）</label>
           </fieldset>
           <div className="flex gap-2">
             <button type="submit" disabled={busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">保存</button>

@@ -91,5 +91,6 @@ export function mergeNews(records: NewsRecord[]): NewsEntry[] {
 
 export function publishedNews(items: NewsEntry[], today = newsDate()): NewsItem[] {
   return items.filter((item) => item.published && (!item.startsOn || item.startsOn <= today) && (!item.endsOn || item.endsOn >= today))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.order - b.order || a.id.localeCompare(b.id))
     .map(({ id, title, body, category, date }) => ({ id, title, body, category, date }));
 }
