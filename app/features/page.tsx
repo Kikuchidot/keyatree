@@ -1,3 +1,4 @@
+import { canManageNews } from "@/lib/newsAccess";
 import Link from "next/link";
 import { canApprove, getServerSession } from "@/lib/goalNavigatorStore";
 import { isMvgAdmin } from "@/lib/mvgActions";
@@ -20,6 +21,19 @@ type Feature = {
 };
 
 const features: Feature[] = [
+  {
+    id: "news-admin",
+    href: "/news/manage",
+    label: "NEWS",
+    icon: "通知",
+    color: "text-emerald-700",
+    bgLight: "bg-emerald-50",
+    title: "NEWS管理",
+    desc: "マイページのお知らせ・表彰を登録し、公開期間と表示順を管理します。",
+    tags: ["社内通知", "表彰"],
+    status: "公開中",
+    category: "管理・運用",
+  },
   {
     id: "goal-navigator-demo",
     href: "/demo/goal-navigator",
@@ -175,7 +189,7 @@ export default async function FeaturesPage() {
 
   const grouped = categoryOrder.map((category) => ({
     category,
-    items: features.filter((f) => f.category === category),
+    items: features.filter((f) => f.category === category && (f.id !== "news-admin" || canManageNews(session))),
   }));
 
   return (

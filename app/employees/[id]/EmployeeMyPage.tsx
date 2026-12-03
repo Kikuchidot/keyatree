@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getEmployee, Employee, normalizeEmployee } from "@/lib/mockData";
 import EmployeeCard from "@/components/EmployeeCard";
 import GreetingBanner from "@/components/GreetingBanner";
+import type { NewsItem } from "@/lib/news";
 import NewsTicker from "@/components/NewsTicker";
 import TaskAlertPanel from "@/components/TaskAlertPanel";
 import ChatUnreadPanel from "@/components/tasks/ChatUnreadPanel";
@@ -21,7 +22,7 @@ type SessionInfo = {
   name?: string;
 };
 
-export default function EmployeeMyPage({ id, session, sharedEvaluations }: { id: string; session: SessionInfo | null; sharedEvaluations: ReactNode }) {
+export default function EmployeeMyPage({ id, session, news, sharedEvaluations }: { id: string; session: SessionInfo | null; news: NewsItem[]; sharedEvaluations: ReactNode }) {
   const [employee, setEmployee] = useState<Employee | null | undefined>(undefined);
 
   // 表示権限は署名済みサーバーセッションから判定する。
@@ -80,7 +81,7 @@ export default function EmployeeMyPage({ id, session, sharedEvaluations }: { id:
     <div className="min-h-screen bg-gray-50">
       <GreetingBanner employee={employee} />
 
-      <NewsTicker />
+      <NewsTicker items={news} />
       <div className="max-w-5xl mx-auto px-4 pt-4">
         <MvgCampaignBanner />
       </div>

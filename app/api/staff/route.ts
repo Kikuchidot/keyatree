@@ -1,3 +1,5 @@
+import { getServerSession } from "@/lib/goalNavigatorStore";
+import { canManageNews, isReservedNewsIdentity } from "@/lib/newsAccess";
 import { NextResponse } from "next/server";
 import { listStaff, getStaff, saveStaff, saveAccount, listStoredAccounts } from "@/lib/staffServerStore";
 import { withoutGrade } from "@/lib/gradePrivacy";
@@ -29,6 +31,9 @@ export async function POST(request: Request) {
       const affected = [...mockAccounts, ...storedAccounts].filter((existing) =>
         existing.id === account.id || existing.email.toLowerCase() === account.email.toLowerCase()
       );
+      if ((isReservedNewsIdentity(account) || affected.some(isReservedNewsIdentity)) && !canManageNews(await getServerSession())) {
+        return NextResponse.json({ error: "NEWS管理者のアカウントは変更できません" }, { status: 403 });
+      }
       if ((accessIds.includes(account.employeeId) || affected.some((existing) => accessIds.includes(existing.employeeId))) &&
           !(await getEvaluationAccessSession())) {
         return NextResponse.json({ error: "評価権限者のアカウント変更には評価権限が必要です" }, { status: 403 });

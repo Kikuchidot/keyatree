@@ -2,55 +2,13 @@
 
 import { useState } from "react";
 
-export type NewsItem = {
-  id: string;
-  title: string;
-  body: string;
-  date: string;
-  category: string;
-};
+import type { NewsItem } from "@/lib/news";
 
-export const newsItems: NewsItem[] = [
-  {
-    id: "n1",
-    title: "下半期総会に関するお知らせ",
-    body: "今年度の下半期総会を11月30日（土）10:00より本社会議室にて開催します。全社員参加必須となりますので、スケジュールの確保をお願いいたします。詳細は後日メールにてご案内します。",
-    date: "2025-05-08",
-    category: "社内通知",
-  },
-  {
-    id: "n2",
-    title: "10月より新オフィスへ移転予定",
-    body: "10月1日より本社オフィスを山梨県甲府市〇〇町1-2-3 新ビル5Fへ移転いたします。移転作業は9月28日〜30日を予定しています。詳細は総務部までお問い合わせください。",
-    date: "2025-05-07",
-    category: "社内通知",
-  },
-  {
-    id: "n3",
-    title: "来月の全体会議は11月15日（金）13:00〜",
-    body: "11月の全体会議を11月15日（金）13:00〜15:00、本社大会議室にて実施します。各部門の下半期進捗報告と来期計画の共有を予定しています。資料は前日までに提出をお願いします。",
-    date: "2025-05-06",
-    category: "社内通知",
-  },
-  {
-    id: "n4",
-    title: "鈴木一郎さんが今月の社内MVPを受賞しました！",
-    body: "鈴木一郎さんが10月度の社内MVPに選出されました。新規顧客獲得件数で社内最多を記録し、チーム全体の成果にも大きく貢献しました。おめでとうございます！",
-    date: "2025-05-05",
-    category: "表彰",
-  },
-  {
-    id: "n5",
-    title: "年末調整の書類提出期限は12月1日です",
-    body: "年末調整に必要な書類（扶養控除等申告書・保険料控除申告書など）の提出期限は12月1日（日）です。期限厳守でご提出ください。不明点は総務部・田中までお問い合わせください。",
-    date: "2025-05-04",
-    category: "社内通知",
-  },
-];
-
-export default function NewsTicker({ items = newsItems }: { items?: NewsItem[] }) {
+export default function NewsTicker({ items }: { items: NewsItem[] }) {
   const [selected, setSelected] = useState<NewsItem | null>(null);
   const [showList, setShowList] = useState(false);
+
+  if (!items.length) return null;
 
   const repeated = [...items, ...items];
 
@@ -98,7 +56,7 @@ export default function NewsTicker({ items = newsItems }: { items?: NewsItem[] }
               <p className="text-xs text-emerald-200 mt-1">{selected.date}</p>
             </div>
             <div className="px-5 py-5">
-              <p className="text-sm text-gray-600 leading-relaxed">{selected.body}</p>
+              <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">{selected.body}</p>
             </div>
             <div className="px-5 pb-5">
               <button

@@ -1,3 +1,5 @@
+import { getServerSession } from "@/lib/goalNavigatorStore";
+import { canManageNews, isReservedNewsIdentity } from "@/lib/newsAccess";
 import { NextResponse } from "next/server";
 import { getStaff, saveStaff, deleteStaff } from "@/lib/staffServerStore";
 import type { Employee } from "@/lib/mockData";
@@ -43,6 +45,9 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
+    if (isReservedNewsIdentity({ id: `acc_${id}` }) && !canManageNews(await getServerSession())) {
+      return NextResponse.json({ error: "NEWS管理者のアカウントは削除できません" }, { status: 403 });
+    }
     await deleteStaff(id);
     return NextResponse.json({ ok: true });
   } catch (err) {
