@@ -29,6 +29,8 @@ test("received votes include every storage page and year, newest first, for the 
   const offsets = [];
   context.mock.method(globalThis, "fetch", async (input, options) => {
     const url = new URL(input);
+    if (url.pathname === "/storage/v1/object/list/mvg-votes" && JSON.parse(options.body).prefix === "vote-removals") return Response.json([]);
+
     if (url.pathname === "/storage/v1/object/list/mvg-votes") {
       const { offset, limit } = JSON.parse(options.body);
       offsets.push(offset);

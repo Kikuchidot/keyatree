@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import {
   createVote,
-  deleteVote,
   getAvailablePeriods,
   getVoteCountsByPeriod,
   listVotes,
+  reviewMvgRemoval,
   updateVote,
   type MvgVote,
   type MvgRankingEntry,
@@ -41,11 +41,11 @@ export async function isMvgAdmin(name: string | undefined | null): Promise<boole
 }
 
 export async function assertMvgAdmin(): Promise<
-  | { ok: true; session: { name: string; employeeId: string } }
+  | { ok: true; session: { id: string; name: string; employeeId: string } }
   | { ok: false; message: string }
 > {
   const session = await getServerSession();
-  if (!session?.name) {
+  if (!session?.id || !session.name) {
     return { ok: false, message: "ログイン情報を確認できませんでした" };
   }
   if (!(await isMvgAdmin(session.name))) {
@@ -54,6 +54,7 @@ export async function assertMvgAdmin(): Promise<
   return {
     ok: true,
     session: {
+      id: session.id,
       name: session.name,
       employeeId: session.employeeId || session.id || "",
     },
@@ -232,7 +233,13 @@ export async function deleteMvgVoteAction(voteId: string): Promise<
 > {
   const auth = await assertMvgAdmin();
   if (!auth.ok) return auth;
-  await deleteVote(voteId);
+  try {
+    const result = await reviewMvgRemoval({ id: auth.session.id, name: auth.session.name }, voteId, "admin-remove");
+    if (!result.ok) return { ok: false, message: result.message };
+    revalidatePath(`/employees/${result.recipientId}`);
+  } catch {
+    return { ok: false, message: "投票を削除できませんでした。" };
+  }
   revalidatePath("/mvg/admin");
   return { ok: true };
 }

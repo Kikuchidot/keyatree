@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { getMvgStaffForVotingAction } from "@/lib/mvgActions";
+import { MvgSentHistory } from "@/components/mvg/MvgRemovalPanels";
 import VoteModal from "@/components/mvg/VoteModal";
 import MvgCampaignBanner from "@/components/mvg/MvgCampaignBanner";
 import type { MvgEvent } from "@/lib/mvgEventStore";
@@ -41,6 +42,7 @@ export default function MvgVotePage({
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<{ id: string; name: string; photo?: string } | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [isPending, startTransition] = useTransition();
 
@@ -102,6 +104,8 @@ export default function MvgVotePage({
         </div>
 
         <MvgCampaignBanner compact />
+
+        <MvgSentHistory version={historyVersion} />
 
         {isDemo ? (
           <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">
@@ -169,6 +173,7 @@ export default function MvgVotePage({
           onClose={() => setSelected(null)}
           onVoted={() => {
             setSelected(null);
+            setHistoryVersion((version) => version + 1);
             refresh();
           }}
         />

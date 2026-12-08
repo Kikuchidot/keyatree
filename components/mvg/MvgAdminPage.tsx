@@ -12,6 +12,7 @@ import {
   saveMvgEventAction,
   updateMvgVoteAction,
 } from "@/lib/mvgActions";
+import { MvgRemovalRequests } from "@/components/mvg/MvgRemovalPanels";
 import type { MvgVote, MvgRankingEntry } from "@/lib/mvgStore";
 import type { MvgEvent } from "@/lib/mvgEventStore";
 import { fromJstDateTimeLocal, toJstDateTimeLocal } from "@/lib/mvgSchedule";
@@ -38,6 +39,7 @@ export default function MvgAdminPage({
   const [votes, setVotes] = useState<MvgVote[]>([]);
   const [events, setEvents] = useState<MvgEvent[]>([]);
   const [isPending, startTransition] = useTransition();
+  const [requestVersion, setRequestVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [selectedRecipient, setSelectedRecipient] = useState<string>("");
   const [manualMessage, setManualMessage] = useState("");
@@ -112,6 +114,7 @@ export default function MvgAdminPage({
     const res = await deleteMvgVoteAction(voteId);
     if (res.ok) {
       setMessage("削除しました");
+      setRequestVersion((version) => version + 1);
       refresh();
     } else {
       setMessage("エラー: " + res.message);
@@ -248,6 +251,8 @@ export default function MvgAdminPage({
             {message}
           </div>
         ) : null}
+
+        <MvgRemovalRequests version={requestVersion} onReviewed={refresh} />
 
         {isPending ? (
           <div className="flex items-center justify-center py-10">
