@@ -100,13 +100,13 @@ export default function EmployeeMyPage({ id, session, news, sharedEvaluations }:
             </div>
           </aside>
 
-          <div className="flex-1 space-y-5">
+          <div className="min-w-0 flex-1 space-y-5">
             {session?.id && session.employeeId === id && <EmailNotificationSettings />}
             <ApprovalNoticePanel employeeId={id} />
             <MonthlyGoalCard employeeId={employee.id} monthlyGoal={employee.monthlyGoal} employeeName={employee.name} />
             <SeedGoalData employeeId={id} />
             {sharedEvaluations}
-            <EmployeeMvgHistory employeeId={id} />
+            {session?.id && session.employeeId === id && <EmployeeMvgHistory key={id} employeeId={id} />}
           </div>
         </div>
       </main>

@@ -6,7 +6,6 @@ import {
   deleteVote,
   getAvailablePeriods,
   getVoteCountsByPeriod,
-  getVotesForEmployee,
   listVotes,
   updateVote,
   type MvgVote,
@@ -122,16 +121,6 @@ export async function getMvgRankingAction(period: string): Promise<
   const ranking = await getVoteCountsByPeriod(period);
   const totalVotes = ranking.reduce((sum, r) => sum + r.count, 0);
   return { ok: true, ranking, totalVotes };
-}
-
-export async function getMvgVotesForEmployeeAction(
-  employeeId: string,
-  period?: string
-): Promise<{ ok: true; votes: MvgVote[] } | { ok: false; message: string }> {
-  const auth = await assertMvgAdmin();
-  if (!auth.ok) return auth;
-  const votes = await getVotesForEmployee(employeeId, period);
-  return { ok: true, votes };
 }
 
 export async function getMvgVotesAction(period?: string): Promise<

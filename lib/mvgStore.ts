@@ -71,14 +71,22 @@ async function getJson<T>(supabase: Admin, path: string): Promise<T | null> {
   }
 }
 
-async function listJson<T>(supabase: Admin, prefix: string): Promise<T[]> {
-  const { data, error } = await supabase.storage.from(BUCKET).list(prefix, { limit: 1000 });
-  if (error || !data) return [];
-  const files = data.filter((i) => i.name.endsWith(".json"));
-  const results = (await Promise.all(
-    files.map((i) => getJson<T>(supabase, `${prefix}/${i.name}`))
-  )) as (T | null)[];
-  return results.filter((r): r is T => r !== null);
+async function listVoteJson(supabase: Admin): Promise<MvgVote[]> {
+  const pageSize = 100;
+  const votes: MvgVote[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.storage.from(BUCKET).list(VOTE_PREFIX, {
+      limit: pageSize, offset, sortBy: { column: "name", order: "asc" },
+    });
+    if (error) {
+      if (offset === 0 && "statusCode" in error && String(error.statusCode) === "404") return [];
+      throw error;
+    }
+    const files = data.filter((file) => file.name.endsWith(".json"));
+    const results = await Promise.all(files.map((file) => getJson<MvgVote>(supabase, `${VOTE_PREFIX}/${file.name}`)));
+    votes.push(...results.filter((vote): vote is MvgVote => vote !== null));
+    if (data.length < pageSize) return votes;
+  }
 }
 
 // ---- Types ----
@@ -126,12 +134,11 @@ export async function listVotes(): Promise<MvgVote[]> {
   let votes: MvgVote[];
   if (isSupabaseEnabled()) {
     const supabase = getSupabaseAdmin();
-    await ensureBucket(supabase);
-    votes = await listJson<MvgVote>(supabase, VOTE_PREFIX);
+    votes = await listVoteJson(supabase);
   } else {
     votes = [...getStore()];
   }
-  return votes.sort((a, b) => b.votedAt.localeCompare(a.votedAt));
+  return votes.sort((first, second) => Date.parse(second.votedAt) - Date.parse(first.votedAt) || second.votedAt.localeCompare(first.votedAt) || first.id.localeCompare(second.id));
 }
 
 export async function getVotesForEmployee(employeeId: string, period?: string): Promise<MvgVote[]> {
