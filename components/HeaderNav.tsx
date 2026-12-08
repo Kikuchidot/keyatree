@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import HeaderNotificationBell from "@/components/HeaderNotificationBell";
+import { FavoriteMenuBar } from "@/components/FavoriteFeatures";
 import { fetchMasters, getMasterItems, type MasterItem } from "@/lib/mastersStore";
 
 type Session = {
@@ -274,6 +275,7 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
             </div>
           )}
       </div>
+      <FavoriteMenuBar />
     </header>
   );
 }

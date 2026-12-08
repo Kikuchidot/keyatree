@@ -95,7 +95,6 @@ export async function listGoalAssignments(params?: {
   let items: GoalAssignment[];
   if (isSupabaseEnabled()) {
     const supabase = getSupabaseAdmin();
-    await ensureBucket(supabase);
     const { data, error } = await supabase.storage
       .from(BUCKET)
       .list(PREFIX, { limit: 1000 });

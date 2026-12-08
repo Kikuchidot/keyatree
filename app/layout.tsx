@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import HeaderNavWrapper from "@/components/HeaderNavWrapper";
+import { FavoriteFeaturesProvider } from "@/components/FavoriteFeatures";
 import { MvgMyPageBanner } from "@/components/mvg/MvgCampaignBanner";
 
 const geistSans = Geist({
@@ -30,9 +31,11 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-white text-gray-800">
-        <HeaderNavWrapper />
-        <MvgMyPageBanner />
-        {children}
+        <FavoriteFeaturesProvider>
+          <HeaderNavWrapper />
+          <MvgMyPageBanner />
+          {children}
+        </FavoriteFeaturesProvider>
       </body>
     </html>
   );

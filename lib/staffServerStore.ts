@@ -135,6 +135,11 @@ export async function deleteStaff(id: string): Promise<void> {
 }
 
 // ---- Accounts ----
+export async function getStoredAccount(id: string): Promise<Account | null> {
+  if (!isSupabaseEnabled()) return memory().accounts.get(id) ?? null;
+  return getJson<Account>(getSupabaseAdmin(), accountPath(id));
+}
+
 export async function listStoredAccounts(): Promise<Account[]> {
   if (!isSupabaseEnabled()) return Array.from(memory().accounts.values());
   const supabase = getSupabaseAdmin();
