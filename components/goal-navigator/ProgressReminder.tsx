@@ -246,7 +246,7 @@ function ProgressCard({
                   </div>
                 ))}
 
-                {replyFor === log.id ? (
+                {record.kind === "quantitative" && (replyFor === log.id ? (
                   <div className="mt-2 space-y-2">
                     <textarea
                       value={replyBody}
@@ -284,7 +284,7 @@ function ProgressCard({
                   >
                     ＋ 返信する
                   </button>
-                )}
+                ))}
               </div>
             ))}
           </div>

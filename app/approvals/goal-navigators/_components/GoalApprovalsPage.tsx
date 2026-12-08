@@ -12,11 +12,6 @@ import {
   setRosterTargetAction,
   type SheetRecordInfo,
 } from "@/lib/goalAssignmentActions";
-import {
-  approveNavigatorRecordAction,
-  rejectNavigatorRecordAction,
-} from "@/lib/goalNavigatorActions";
-
 type StaffLite = {
   id: string;
   name: string;
@@ -26,6 +21,7 @@ type StaffLite = {
 
 type Props = {
   initialPeriod: string;
+  initialKind?: NavigatorKind;
   initialStaff: StaffLite[];
   isAdmin: boolean;
   myEmployeeId?: string;
@@ -107,12 +103,13 @@ function defaultOrder(staff: StaffLite[]): string[] {
 
 export default function GoalApprovalsPage({
   initialPeriod,
+  initialKind = "quantitative",
   initialStaff,
   isAdmin,
   myEmployeeId,
 }: Props) {
   const [period, setPeriod] = useState(initialPeriod);
-  const [kind, setKind] = useState<NavigatorKind>("quantitative");
+  const [kind, setKind] = useState<NavigatorKind>(initialKind);
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [records, setRecords] = useState<Record<string, SheetRecordInfo>>({});
   const [order, setOrder] = useState<string[]>(() => defaultOrder(initialStaff));
@@ -122,8 +119,6 @@ export default function GoalApprovalsPage({
   const [notice, setNotice] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const [rejectingId, setRejectingId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
   const [, startTransition] = useTransition();
   const loadedKey = useRef("");
 
@@ -197,13 +192,13 @@ export default function GoalApprovalsPage({
 
   const visibleStaff = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const eligible = isAdmin || kind !== "quantitative" ? orderedStaff : orderedStaff.filter((staff) => rows[staff.id]?.configured);
+    const eligible = isAdmin ? orderedStaff : orderedStaff.filter((staff) => rows[staff.id]?.configured);
     if (!q) return eligible;
     return eligible.filter(
       (s) =>
         s.name.toLowerCase().includes(q) || (s.team || "").toLowerCase().includes(q)
     );
-  }, [orderedStaff, search, isAdmin, kind, rows]);
+  }, [orderedStaff, search, isAdmin, rows]);
 
   const configuredCount = useMemo(
     () => Object.values(rows).filter((r) => r.configured).length,
@@ -318,48 +313,6 @@ export default function GoalApprovalsPage({
     });
   }
 
-  function setRecordStatus(employeeId: string, status: RecordStatus) {
-    setRecords((prev) => {
-      const current = prev[employeeId];
-      if (!current) return prev;
-      return { ...prev, [employeeId]: { ...current, status } };
-    });
-  }
-
-  function handleApprove(employeeId: string) {
-    const rec = records[employeeId];
-    if (!rec || rec.status !== "submitted") return;
-    startTransition(async () => {
-      const res = await approveNavigatorRecordAction(rec.recordId);
-      if (!res.ok) {
-        setNotice(res.message || "確定に失敗しました");
-        return;
-      }
-      setRecordStatus(employeeId, "approved");
-      setRejectingId(null);
-      setRejectReason("");
-    });
-  }
-
-  function handleReject(employeeId: string) {
-    const rec = records[employeeId];
-    if (!rec || rec.status !== "submitted") return;
-    if (!rejectReason.trim()) {
-      setNotice("やり直し依頼の理由を入力してください");
-      return;
-    }
-    startTransition(async () => {
-      const res = await rejectNavigatorRecordAction(rec.recordId, rejectReason.trim());
-      if (!res.ok) {
-        setNotice(res.message || "差戻しに失敗しました");
-        return;
-      }
-      setRecordStatus(employeeId, "rejected");
-      setRejectingId(null);
-      setRejectReason("");
-    });
-  }
-
   return (
     <div className="min-h-screen bg-gray-50">
       <main className="max-w-5xl mx-auto px-4 py-8 space-y-6">
@@ -471,13 +424,9 @@ export default function GoalApprovalsPage({
                   const recStatus: RecordStatus | "none" = rec ? rec.status : "none";
                   const primary = row.primaryId ? staffById.get(row.primaryId) : undefined;
                   const secondary = row.secondaryId ? staffById.get(row.secondaryId) : undefined;
-                  const secondaryStatus: RecordStatus | "none" =
-                    recStatus === "approved" ? "submitted" : recStatus;
-                  const quantitative = kind === "quantitative";
-                  const secondaryApplicable = !quantitative || needsSecondary(period);
-                  const primaryState = quantitative ? (rec?.stage === "primary" ? "submitted" : rec?.stage === "secondary" || rec?.stage === "complete" ? "approved" : "none") : recStatus;
-                  const secondaryState = quantitative ? (rec?.stage === "secondary" ? "submitted" : rec?.stage === "complete" ? "approved" : "none") : secondaryStatus;
-                  const canDecide = !quantitative && recStatus === "submitted" && (isAdmin || row.primaryId === myEmployeeId || row.secondaryId === myEmployeeId);
+                  const secondaryApplicable = needsSecondary(period);
+                  const primaryState = rec?.stage === "primary" ? "submitted" : rec?.stage === "secondary" || rec?.stage === "complete" ? "approved" : "none";
+                  const secondaryState = rec?.stage === "secondary" ? "submitted" : rec?.stage === "complete" ? "approved" : "none";
                   return (
                     <tr
                       key={s.id}
@@ -636,66 +585,11 @@ export default function GoalApprovalsPage({
                         ) : null}
                       </td>
                       <td className="px-4 py-3">
-                        {recStatus === "submitted" && canDecide ? (
-                          <div className="space-y-2">
-                            <div className="flex gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleApprove(s.id)}
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
-                              >
-                                確定
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRejectingId(s.id);
-                                  setRejectReason("");
-                                }}
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 transition-colors"
-                              >
-                                差戻
-                              </button>
-                            </div>
-                            {rejectingId === s.id ? (
-                              <div className="space-y-1">
-                                <textarea
-                                  value={rejectReason}
-                                  onChange={(e) => setRejectReason(e.target.value)}
-                                  placeholder="やり直しの理由を入力"
-                                  rows={2}
-                                  className="w-full max-w-[220px] border border-rose-200 rounded-md px-2 py-1 text-[11px] focus:outline-none focus:ring-2 focus:ring-rose-200"
-                                />
-                                <div className="flex gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleReject(s.id)}
-                                    disabled={!rejectReason.trim()}
-                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
-                                  >
-                                    送信
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setRejectingId(null);
-                                      setRejectReason("");
-                                    }}
-                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50"
-                                  >
-                                    キャンセル
-                                  </button>
-                                </div>
-                              </div>
-                            ) : null}
-                          </div>
-                        ) : (
-                          quantitative && rec ? (
-                            <Link className="text-xs font-bold text-emerald-700 underline" href={`/approvals/goal-navigators/${rec.recordId}`}>
-                              {rec.stage === "primary" && myEmployeeId && row.primaryId === myEmployeeId ? "一次承認へ" : rec.stage === "secondary" && myEmployeeId && row.secondaryId === myEmployeeId ? "二次承認へ" : "詳細"}
-                            </Link>
-                          ) : <StatusBadge info={APPROVE_STATUS[recStatus]} />
-                        )}
+                        {rec ? (
+                          <Link className="text-xs font-bold text-emerald-700 underline" href={`/approvals/goal-navigators/${rec.recordId}`}>
+                            {rec.stage === "primary" && myEmployeeId && row.primaryId === myEmployeeId ? "一次承認へ" : rec.stage === "secondary" && myEmployeeId && row.secondaryId === myEmployeeId ? "二次承認へ" : "詳細"}
+                          </Link>
+                        ) : <StatusBadge info={APPROVE_STATUS[recStatus]} />}
                       </td>
                       {isAdmin ? (
                         <td className="px-4 py-3">

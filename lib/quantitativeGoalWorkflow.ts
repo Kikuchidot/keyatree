@@ -4,7 +4,7 @@ export const goalStages = ["setup", "mid", "monthly", "primary", "secondary"] as
 export type GoalStage = (typeof goalStages)[number] | "complete";
 export type QuantitativeWorkflow = { period: string; stage: GoalStage; draftSavedAt?: string };
 export type GoalFieldError = { key: string; message: string };
-export type GoalField = { key: string; label: string; type: "text" | "area" | "date" | "number"; partner?: string };
+export type GoalField = { key: string; label: string; type: "text" | "area" | "date" | "number" | "score" | "competency"; partner?: string; optional?: boolean; competencyKey?: string };
 export type GoalSection = { title: string; columns: GoalField[][] };
 export const goalStageLabels: Record<GoalStage, string> = {
   setup: "目標設定", mid: "中間振り返り", monthly: "月間振り返り", primary: "一次承認", secondary: "二次承認", complete: "完了",
@@ -48,11 +48,12 @@ export function todayJst(now = new Date()) {
   return ["year", "month", "day"].map((part) => parts.find(({ type }) => type === part)?.value).join("-");
 }
 
-export function recordGoalPeriod(record: Pick<NavigatorRecord, "title" | "quantitativeWorkflow" | "status" | "createdAt">) {
-  const titlePeriod = record.title.match(/^(\d{4})年(\d{2})月/)?.slice(1).join("-");
-  const period = record.quantitativeWorkflow?.period ?? titlePeriod;
+export function recordGoalPeriod(record: Pick<NavigatorRecord, "title" | "quantitativeWorkflow" | "qualitativeWorkflow" | "status" | "createdAt">) {
+  const workflow = getGoalWorkflow(record);
+  const titlePeriod = (record.title || "").match(/^(\d{4})年(\d{2})月/)?.slice(1).join("-");
+  const period = workflow?.period ?? titlePeriod;
   if (isGoalPeriod(period)) return period;
-  if (!record.quantitativeWorkflow && (record.status === "draft" || record.status === "rejected")) {
+  if (!workflow && (record.status === "draft" || record.status === "rejected")) {
     const created = new Date(record.createdAt);
     if (Number.isFinite(created.getTime())) return todayJst(created).slice(0, 7);
   }
@@ -81,8 +82,12 @@ export function editableGoalFields(stage: GoalStage | null) {
   return stage && stage !== "complete" ? goalSections[stage].flatMap(({ columns }) => columns.flat()) : [];
 }
 
+export function getGoalWorkflow(record: Pick<NavigatorRecord, "quantitativeWorkflow" | "qualitativeWorkflow">) {
+  return record.quantitativeWorkflow ?? record.qualitativeWorkflow;
+}
+
 export function currentGoalStage(record: NavigatorRecord): GoalStage | null {
-  return record.quantitativeWorkflow?.stage ?? (record.status === "draft" || record.status === "rejected" ? "setup" : null);
+  return getGoalWorkflow(record)?.stage ?? (record.status === "draft" || record.status === "rejected" ? "setup" : null);
 }
 
 export function goalStageEditable(stage: GoalStage | null, period: string, role: { owner: boolean; primary: boolean; secondary: boolean }) {
@@ -93,18 +98,20 @@ export function goalStageEditable(stage: GoalStage | null, period: string, role:
 
 export function goalValidation(stage: GoalStage, answers: Record<string, string>): GoalFieldError[] {
   if (stage === "primary" || stage === "secondary" || stage === "complete") return [];
-  return editableGoalFields(stage).flatMap(({ key, label, type, partner }) => {
-    const value = answers[key]?.trim();
-    const error = (reason: string) => [{ key, message: `${label}${reason}` }];
-    if (!value) return partner && !answers[partner]?.trim() ? [] : error("が未入力です");
-    if (type === "number" && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value.normalize("NFKC"))) return error("は数値で入力してください");
-    if (type === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) return error("を正しい日付で入力してください");
-    return [];
-  });
+  return editableGoalFields(stage).flatMap((field) => validateGoalField(field, answers));
+}
+
+export function validateGoalField({ key, label, type, partner, optional }: GoalField, answers: Record<string, string>): GoalFieldError[] {
+  const value = answers[key]?.trim();
+  const error = (reason: string) => [{ key, message: `${label}${reason}` }];
+  if (!value) return optional || (partner && !answers[partner]?.trim()) ? [] : error("が未入力です");
+  if (type === "number" && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value.normalize("NFKC"))) return error("は数値で入力してください");
+  if (type === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) return error("を正しい日付で入力してください");
+  return [];
 }
 
 export function goalStatusLabel(record: NavigatorRecord) {
-  const workflow = record.quantitativeWorkflow;
+  const workflow = getGoalWorkflow(record);
   if (!workflow) return { draft: "下書き", submitted: "提出済み（旧形式）", approved: "承認済み（旧形式）", rejected: "差戻し" }[record.status];
   if (workflow.stage === "complete") return "承認完了";
   if (workflow.draftSavedAt) return `下書き保存 · ${goalStageLabels[workflow.stage]}`;

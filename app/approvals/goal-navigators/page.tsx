@@ -3,13 +3,14 @@ import { listStaff } from "@/lib/staffServerStore";
 import { getApprovalAccess } from "@/lib/goalNavigatorActions";
 import { getAssignedEmployeeIds, isGoalAdmin } from "@/lib/goalAccess";
 import Link from "next/link";
-import { todayJst } from "@/lib/quantitativeGoalWorkflow";
+import { isGoalPeriod, todayJst } from "@/lib/quantitativeGoalWorkflow";
 import GoalApprovalsPage from "./_components/GoalApprovalsPage";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export default async function GoalNavigatorApprovalPage() {
+export default async function GoalNavigatorApprovalPage({ searchParams }: { searchParams: Promise<{ kind?: string; period?: string }> }) {
+  const { kind, period } = await searchParams;
   const session = await getServerSession();
   const isApprover = await getApprovalAccess();
 
@@ -43,7 +44,8 @@ export default async function GoalNavigatorApprovalPage() {
 
   return (
     <GoalApprovalsPage
-      initialPeriod={todayJst().slice(0, 7)}
+      initialKind={kind === "qualitative" ? "qualitative" : "quantitative"}
+      initialPeriod={isGoalPeriod(period) ? period : todayJst().slice(0, 7)}
       initialStaff={visibleStaff.map((s) => ({
         id: s.id,
         name: s.name,

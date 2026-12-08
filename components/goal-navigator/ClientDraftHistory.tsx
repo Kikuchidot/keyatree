@@ -23,10 +23,12 @@ export default function ClientDraftHistory({
   storageKey,
   href,
   emptyLabel,
+  linkToRecord = false,
 }: {
   storageKey: string;
   href: string;
   emptyLabel: string;
+  linkToRecord?: boolean;
 }) {
   const [drafts, setDrafts] = useState<DraftItem[]>([]);
 
@@ -49,11 +51,11 @@ export default function ClientDraftHistory({
           title: parsed.answers.goal || emptyLabel,
           department: parsed.answers.department || "所属チーム未設定",
           savedAt: parsed.savedAt,
-          href,
+          href: linkToRecord && parsed.recordId ? `/my-goals/${encodeURIComponent(parsed.recordId)}` : href,
         },
       ]);
     } catch {}
-  }, [emptyLabel, href, storageKey]);
+  }, [emptyLabel, href, storageKey, linkToRecord]);
 
   const hasDrafts = useMemo(() => drafts.length > 0, [drafts]);
 

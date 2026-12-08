@@ -2,7 +2,6 @@ import Link from "next/link";
 import { goalStatusLabel } from "@/lib/quantitativeGoalWorkflow";
 import ClientDraftHistory from "@/components/goal-navigator/ClientDraftHistory";
 import HistoryEmptyState from "@/components/goal-navigator/HistoryEmptyState";
-import RecordStatusBadge from "@/components/goal-navigator/RecordStatusBadge";
 import { getMyNavigatorRecords } from "@/lib/goalNavigatorActions";
 
 function formatDate(iso?: string) {
@@ -71,7 +70,7 @@ export default async function MyGoalsPage() {
                         >
                           {isQuantitative ? "定量" : "定性"}
                         </span>
-                        {isQuantitative ? <span className="text-xs font-bold text-emerald-800">{goalStatusLabel(record)}</span> : <RecordStatusBadge status={record.status} />}
+                        <span className="text-xs font-bold text-gray-700">{goalStatusLabel(record)}</span>
                       </div>
                       <p className="text-sm text-gray-500">{record.department}</p>
                       <p className="text-xs text-gray-400">更新日 {formatDate(record.updatedAt)}</p>
@@ -85,7 +84,7 @@ export default async function MyGoalsPage() {
                           : "下書き保存"}
                       </div>
                       <Link
-                        href={isQuantitative ? `/my-goals/${encodeURIComponent(record.id)}` : `/approvals/goal-navigators/${record.id}`}
+                        href={`/my-goals/${encodeURIComponent(record.id)}`}
                         className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white transition ${
                           isQuantitative ? "bg-emerald-500 hover:bg-emerald-600" : "bg-indigo-500 hover:bg-indigo-600"
                         }`}

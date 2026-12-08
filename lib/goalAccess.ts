@@ -6,7 +6,7 @@ import type { NavigatorRecord, NavigatorSession } from "@/lib/goalNavigatorStore
 import { recordGoalPeriod } from "@/lib/quantitativeGoalWorkflow";
 
 function assignmentPeriod(record: NavigatorRecord) {
-  return record.kind === "quantitative" ? recordGoalPeriod(record) : periodFromTitle(record.title);
+  return recordGoalPeriod(record);
 }
 
 /**

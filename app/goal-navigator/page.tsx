@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import QuantitativeWorkflowEditor from "@/components/goal-navigator/QuantitativeWorkflowEditor";
+import GoalWorkflowEditor from "@/components/goal-navigator/GoalWorkflowEditor";
 import { getMyNavigatorRecords } from "@/lib/goalNavigatorActions";
 import { getServerSession } from "@/lib/goalNavigatorStore";
-import { getQuantitativeGoalEditor } from "@/lib/quantitativeGoalService";
+import { getQuantitativeGoalEditor } from "@/lib/goalWorkflowService";
 import { goalStatusLabel, isGoalPeriod, todayJst } from "@/lib/quantitativeGoalWorkflow";
 
 export const metadata: Metadata = { title: "定量目標設定ナビゲーター" };
@@ -34,7 +34,7 @@ export default async function GoalNavigatorPage({ searchParams }: { searchParams
             <label className="text-sm font-bold text-gray-700">対象月<input name="period" type="month" defaultValue={period} placeholder="YYYY-MM" pattern="20[0-9]{2}-(0[1-9]|1[0-2])" required className="mt-1 block rounded-lg border border-gray-300 px-2 py-1.5" /></label>
             <button className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white">シートを開く</button>
           </form>
-          {view?.ok ? <QuantitativeWorkflowEditor key={period} initialView={view.view} /> : view ? <p role="alert">{view.message}</p> : (
+          {view?.ok ? <GoalWorkflowEditor key={period} initialView={view.view} /> : view ? <p role="alert">{view.message}</p> : (
             <section className="space-y-2 rounded-xl border bg-white p-4">
               <h2 className="font-bold text-gray-800">これまでの記録</h2>
               {!records.length && <p className="text-sm text-gray-600">保存したシートはありません。</p>}

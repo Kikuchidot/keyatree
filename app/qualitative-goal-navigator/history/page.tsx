@@ -1,7 +1,7 @@
 import Link from "next/link";
 import ClientDraftHistory from "@/components/goal-navigator/ClientDraftHistory";
 import HistoryEmptyState from "@/components/goal-navigator/HistoryEmptyState";
-import RecordStatusBadge from "@/components/goal-navigator/RecordStatusBadge";
+import { goalStatusLabel } from "@/lib/quantitativeGoalWorkflow";
 import { getMyNavigatorRecords } from "@/lib/goalNavigatorActions";
 
 function formatDate(iso?: string) {
@@ -28,6 +28,7 @@ export default async function QualitativeGoalNavigatorHistoryPage() {
 
         <div className="space-y-3">
           <ClientDraftHistory
+            linkToRecord
             storageKey="keyatree_qualitative_goal_navigator_draft"
             href="/qualitative-goal-navigator"
             emptyLabel="定性目標設定の下書き"
@@ -45,7 +46,7 @@ export default async function QualitativeGoalNavigatorHistoryPage() {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <p className="text-base font-bold text-gray-800">{record.title}</p>
-                      <RecordStatusBadge status={record.status} />
+                      <span className="text-xs font-bold text-indigo-800">{goalStatusLabel(record)}</span>
                     </div>
                     <p className="text-sm text-gray-500">{record.department}</p>
                     <p className="text-xs text-gray-400">更新日 {formatDate(record.updatedAt)}</p>
@@ -61,7 +62,7 @@ export default async function QualitativeGoalNavigatorHistoryPage() {
                       詳細・進捗入力
                     </Link>
                     <Link
-                      href="/qualitative-goal-navigator"
+                      href={`/my-goals/${encodeURIComponent(record.id)}`}
                       className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-bold text-gray-600 transition hover:bg-gray-50"
                     >
                       開く

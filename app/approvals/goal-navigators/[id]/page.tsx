@@ -1,15 +1,10 @@
 import Link from "next/link";
-import QuantitativeWorkflowEditor from "@/components/goal-navigator/QuantitativeWorkflowEditor";
+import GoalWorkflowEditor from "@/components/goal-navigator/GoalWorkflowEditor";
 import { getServerSession } from "@/lib/goalNavigatorStore";
-import { getQuantitativeGoalEditor } from "@/lib/quantitativeGoalService";
-import RecordStatusBadge from "@/components/goal-navigator/RecordStatusBadge";
-import ReviewDecisionPanel from "@/components/goal-navigator/ReviewDecisionPanel";
+import { getGoalEditor } from "@/lib/goalWorkflowService";
 import ProgressPanel from "@/components/goal-navigator/ProgressPanel";
 import ItemCommentPanel from "@/components/goal-navigator/ItemCommentPanel";
-import ApproverSheetEditor from "@/components/goal-navigator/ApproverSheetEditor";
-import TempEditPanel from "@/components/goal-navigator/TempEditPanel";
 import { getNavigatorRecordDetail } from "@/lib/goalNavigatorActions";
-import { getSheetTemplateAction } from "@/lib/sheetTemplateActions";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -50,23 +45,16 @@ export default async function GoalNavigatorApprovalDetailPage({
     );
   }
 
-  const { record, canApprove, isOwner, isAdmin } = result;
-  const quantitative = record.kind === "quantitative";
-  const session = quantitative ? await getServerSession() : null;
-  const loaded = session?.id && await getQuantitativeGoalEditor(session, id, null);
-  const template = quantitative ? undefined : await getSheetTemplateAction();
-
-  const sheetProfile = {
-    name: record.answers.name || record.employeeName,
-    department: record.answers.department || record.department,
-  };
+  const { record } = result;
+  const session = await getServerSession();
+  const loaded = session?.id && await getGoalEditor(record.kind, session, id, null);
 
   return (
     <div className="min-h-screen bg-gray-50">
       <main className="mx-auto max-w-4xl space-y-5 px-4 py-6">
         <div>
           <Link
-            href="/approvals/goal-navigators"
+            href={`/approvals/goal-navigators?kind=${record.kind}${loaded && loaded.ok && loaded.view.period ? `&period=${loaded.view.period}` : ""}`}
             className="inline-flex items-center gap-1 text-sm font-bold text-gray-500 transition hover:text-gray-700"
           >
             ← 承認一覧へ戻る
@@ -76,7 +64,6 @@ export default async function GoalNavigatorApprovalDetailPage({
         <div className="rounded-2xl border bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-bold text-gray-800">{record.title}</h1>
-            {!quantitative && <RecordStatusBadge status={record.status} />}
             <span
               className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${
                 record.kind === "quantitative"
@@ -97,67 +84,13 @@ export default async function GoalNavigatorApprovalDetailPage({
           </div>
         </div>
 
-        {!quantitative && record.reviewComment ? (
-          <div
-            className={`rounded-2xl border p-5 shadow-sm ${
-              record.status === "rejected"
-                ? "border-rose-200 bg-rose-50"
-                : "border-emerald-200 bg-emerald-50"
-            }`}
-          >
-            <p
-              className={`text-sm font-bold ${
-                record.status === "rejected" ? "text-rose-700" : "text-emerald-700"
-              }`}
-            >
-              {record.status === "rejected" ? "やり直し依頼コメント" : "承認コメント"}
-              {record.reviewedBy ? `（${record.reviewedBy}）` : ""}
-            </p>
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700">
-              {record.reviewComment}
-            </p>
-            {record.reviewedAt ? (
-              <p className="mt-2 text-xs text-gray-400">{formatDate(record.reviewedAt)}</p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* 管理者のみ: 承認済みシートへの一時差戻（編集許可）操作 */}
-        {!quantitative && (isAdmin && record.status === "approved" ? (
-          <TempEditPanel recordId={record.id} tempEdit={record.tempEdit ?? null} />
-        ) : record.tempEdit ? (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4">
-            <span className="inline-block rounded-full bg-amber-500 px-3 py-1 text-xs font-black text-white">
-              一時差戻中（編集許可）
-            </span>
-            <p className="mt-2 text-xs text-amber-800">
-              管理者により編集が許可されています。編集した箇所は赤字で記録されます。
-            </p>
-          </div>
-        ) : null)}
-
-        {quantitative ? (
-          loaded && loaded.ok ? <QuantitativeWorkflowEditor initialView={loaded.view} /> : <p>シートを読み込めませんでした。</p>
-        ) : <ApproverSheetEditor
-          recordId={record.id}
-          kind={record.kind}
-          status={record.status}
-          initialAnswers={record.answers}
-          isOwner={isOwner}
-          isApprover={canApprove}
-          profile={sheetProfile}
-          tempEditActive={Boolean(record.tempEdit)}
-          fieldEdits={record.fieldEdits}
-          template={template}
-        />}
-
-        {!quantitative && canApprove ? <ReviewDecisionPanel recordId={record.id} status={record.status} /> : null}
+        {loaded && loaded.ok ? <GoalWorkflowEditor initialView={loaded.view} /> : <p>シートを読み込めませんでした。</p>}
 
         <div id="goal-history" className="space-y-5">
-          <ItemCommentPanel
+          {(record.kind === "quantitative" || Boolean(record.itemComments?.length)) && <ItemCommentPanel
             recordId={record.id}
             comments={record.itemComments ?? []}
-            canApprove={!quantitative && canApprove}
+            canApprove={false}
             goals={[
               {
                 target: "company",
@@ -187,13 +120,13 @@ export default async function GoalNavigatorApprovalDetailPage({
                 result: record.answers.personal_result,
               },
             ]}
-          />
+          />}
 
           <ProgressPanel
             recordId={record.id}
             updates={record.progressUpdates ?? []}
-            canWrite={!quantitative && (isOwner || canApprove)}
-            canReply={!quantitative && (isOwner || canApprove)}
+            canWrite={false}
+            canReply={false}
           />
         </div>
       </main>

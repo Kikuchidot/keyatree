@@ -31,6 +31,7 @@ export default function QualitativeCompetencySection({
   fieldNote?: (key: string) => string | undefined;
 }) {
   const options = competencyItemsForGrade("");
+  const labels = new Set(options.map(competencyLabel));
   const locked = (k: string) => Boolean(isFieldLocked?.(k));
   const lockNote = (k: string) =>
     locked(k) && fieldNote?.(k) ? (
@@ -107,6 +108,7 @@ export default function QualitativeCompetencySection({
                   )}
                 >
                   <option value="">(指定なし)</option>
+                  {answers[compKey] && !labels.has(answers[compKey]) && <option value={answers[compKey]}>{answers[compKey]}</option>}
                   {options.map((item) => {
                     const label = competencyLabel(item);
                     return (

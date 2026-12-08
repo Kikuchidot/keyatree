@@ -107,6 +107,7 @@ export type NavigatorRecord = {
   tempEdit?: TempEditState;
   fieldEdits?: Record<string, FieldEdit>;
   quantitativeWorkflow?: QuantitativeWorkflow;
+  qualitativeWorkflow?: QuantitativeWorkflow;
 };
 
 type AuditActor = {
@@ -277,7 +278,7 @@ export async function listNavigatorRecords(params: {
     })
     .map((record) => ({
       ...record,
-      answers: record.quantitativeWorkflow ? record.answers : normalizeLegacyAnswers(record.answers || {}, record.kind),
+      answers: (record.quantitativeWorkflow || record.qualitativeWorkflow) ? record.answers : normalizeLegacyAnswers(record.answers || {}, record.kind),
     }));
   return filtered.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -438,7 +439,7 @@ export async function getNavigatorRecordById(recordId: string): Promise<Navigato
   if (!record) return null;
   return {
     ...record,
-    answers: record.quantitativeWorkflow ? record.answers : normalizeLegacyAnswers(record.answers || {}, record.kind),
+    answers: (record.quantitativeWorkflow || record.qualitativeWorkflow) ? record.answers : normalizeLegacyAnswers(record.answers || {}, record.kind),
   };
 }
 
@@ -784,7 +785,7 @@ export async function addItemComment(
   return record;
 }
 
-export async function saveQuantitativeWorkflowRecord(
+export async function saveGoalWorkflowRecord(
   existing: NavigatorRecord | null,
   record: NavigatorRecord,
   actor: AuditActor,

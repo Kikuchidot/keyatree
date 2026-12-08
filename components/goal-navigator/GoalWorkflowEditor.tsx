@@ -2,13 +2,16 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import QualitativeFoundation from "@/components/goal-navigator/QualitativeFoundation";
+import QualitativeSheet from "@/components/goal-navigator/QualitativeSheet";
+import { editableQualitativeGoalFields, qualitativeCompetencyOptions, qualitativeGoalSections, qualitativeGoalValidation } from "@/lib/qualitativeGoalWorkflow";
 import QuantitativeSheet from "@/components/goal-navigator/QuantitativeSheet";
-import type { GoalEditorView } from "@/lib/quantitativeGoalService";
-import { editableGoalFields, goalDeadline, goalSections, goalStageLabels, goalStages, goalStatusLabel, goalSubmitLabels, goalValidation, todayJst, type GoalFieldError } from "@/lib/quantitativeGoalWorkflow";
+import type { GoalEditorView } from "@/lib/goalWorkflowService";
+import { editableGoalFields, getGoalWorkflow, goalDeadline, goalSections, goalStageLabels, goalStages, goalStatusLabel, goalSubmitLabels, goalValidation, todayJst, type GoalFieldError } from "@/lib/quantitativeGoalWorkflow";
 
 const actionClass = "rounded-xl border border-emerald-200 px-4 py-2 text-sm font-bold text-emerald-700 disabled:opacity-50";
 
-export default function QuantitativeWorkflowEditor({ initialView }: { initialView: GoalEditorView }) {
+export default function GoalWorkflowEditor({ initialView }: { initialView: GoalEditorView }) {
   const [view, setView] = useState(initialView);
   const [answers, setAnswers] = useState(initialView.record?.answers ?? {});
   const [errors, setErrors] = useState<GoalFieldError[]>([]);
@@ -17,7 +20,10 @@ export default function QuantitativeWorkflowEditor({ initialView }: { initialVie
   const [reporting, setReporting] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
   const summary = useRef<HTMLDivElement>(null);
-  const { record, period, stage, canEdit } = view;
+  const { record, period, stage, canEdit, kind } = view;
+  const qualitative = kind === "qualitative";
+  const sections = qualitative ? qualitativeGoalSections : goalSections;
+  const editableFields = qualitative ? editableQualitativeGoalFields(stage, record?.answers ?? {}) : editableGoalFields(stage);
 
   function showErrors(next: GoalFieldError[]) {
     setErrors(next);
@@ -28,13 +34,13 @@ export default function QuantitativeWorkflowEditor({ initialView }: { initialVie
     if (!canEdit || !stage || pending) return;
     setMessage("");
     if (operation === "advance") {
-      const invalid = goalValidation(stage, answers);
+      const invalid = qualitative ? qualitativeGoalValidation(stage, answers) : goalValidation(stage, answers);
       if (invalid.length) return showErrors(invalid);
     }
     setPending(true);
     try {
-      const patch = Object.fromEntries(editableGoalFields(stage).filter(({ key }) => answers[key] !== (record?.answers[key])).map(({ key }) => [key, answers[key] ?? ""]));
-      const response = await fetch("/api/goal-navigators/quantitative", {
+      const patch = Object.fromEntries(editableFields.filter(({ key }) => answers[key] !== (record?.answers[key])).map(({ key }) => [key, answers[key] ?? ""]));
+      const response = await fetch(`/api/goal-navigators/${kind}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: record?.id ?? null, period, revision: record?.updatedAt ?? null, operation, answers: patch }),
       });
@@ -73,7 +79,7 @@ export default function QuantitativeWorkflowEditor({ initialView }: { initialVie
         if (offset) pdf.addPage();
         pdf.addImage(pageCanvas, "PNG", 10, 10, 190, pageCanvas.height * 190 / canvas.width);
       }
-      pdf.save("goal-navigator-report.pdf");
+      pdf.save(qualitative ? "qualitative-goal-navigator-report.pdf" : "goal-navigator-report.pdf");
     } catch {
       setMessage("レポートを生成できませんでした。");
     } finally {
@@ -84,7 +90,7 @@ export default function QuantitativeWorkflowEditor({ initialView }: { initialVie
   const currentIndex = stage === "complete" ? goalStages.length : stage ? goalStages.indexOf(stage) : -1;
   const today = todayJst();
   const invalid = new Map(errors.map(({ key, message }) => [key, message]));
-  const savedAt = record?.quantitativeWorkflow?.draftSavedAt;
+  const savedAt = record && getGoalWorkflow(record)?.draftSavedAt;
 
   return (
     <div className="space-y-4">
@@ -102,11 +108,11 @@ export default function QuantitativeWorkflowEditor({ initialView }: { initialVie
       )}
       <div ref={sheet} className="space-y-4 rounded-2xl border bg-white p-3 sm:p-5">
         <div>
-          <h2 className="font-bold text-gray-900">定量目標設定シート</h2>
-          <p className="text-sm text-gray-600">{view.employeeName} {period && `· 対象月 ${period}`}</p>
+          <h2 className="font-bold text-gray-900">{qualitative ? "定性" : "定量"}目標設定シート</h2>
+          <p className="text-sm text-gray-600">{view.employeeName} {qualitative && view.department && `／${view.department}`} {period && `· 対象月 ${period}`}</p>
         </div>
         {record?.reviewComment && <p className="whitespace-pre-wrap rounded-lg bg-gray-50 p-3 text-sm text-gray-700">承認・差戻しコメント：{record.reviewComment}</p>}
-        {!stage || !period ? <QuantitativeSheet answers={answers} onChange={() => {}} disabled profile={{ name: view.employeeName }} fieldEdits={record?.fieldEdits} /> : goalStages.map((step, index) => {
+        {!stage || !period ? (qualitative ? <QualitativeSheet answers={answers} onChange={() => {}} disabled profile={{ name: view.employeeName, department: view.department }} fieldEdits={record?.fieldEdits} /> : <QuantitativeSheet answers={answers} onChange={() => {}} disabled profile={{ name: view.employeeName }} fieldEdits={record?.fieldEdits} />) : goalStages.map((step, index) => {
           const deadline = goalDeadline(period, step);
           const editing = step === stage && canEdit;
           return (
@@ -117,18 +123,25 @@ export default function QuantitativeWorkflowEditor({ initialView }: { initialVie
                 {deadline && index >= currentIndex && today > deadline && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">期限超過</span>}
                 {editing && <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">入力できます</span>}
               </div>
-              {goalSections[step].map(({ title, columns }) => (
+              {qualitative && step === "setup" && <>
+                <QualitativeFoundation defaultOpen={false} />
+                <p className="text-sm text-gray-600">能力項目①〜⑤から1つ以上を選択してください。選択した項目についてのみ評価（0または10）が必要です。</p>
+              </>}
+              {sections[step].map(({ title, columns }) => (
                 <div key={title} className="space-y-2">
                   <h4 className="text-sm font-bold text-gray-700">{title}</h4>
-                  <div className={`grid gap-3 ${columns.length === 3 ? "md:grid-cols-3" : columns.length === 2 ? "md:grid-cols-2" : ""}`}>
+                  <div className={`grid gap-3 ${columns.length === 5 ? "sm:grid-cols-2 lg:grid-cols-3" : columns.length === 3 ? "md:grid-cols-3" : columns.length === 2 ? "md:grid-cols-2" : ""}`}>
                     {columns.map((fields) => <div key={fields[0].key} className="min-w-0 space-y-2">
-                      {fields.map(({ key, label, type, partner }) => {
+                      {fields.map(({ key, label, type, partner, optional, competencyKey }) => {
                         const error = invalid.get(key);
                         const id = `goal-${key}`;
+                        const notSelected = Boolean(competencyKey && !answers[competencyKey]?.trim());
+                        const select = type === "score" || type === "competency";
+                        const options = type === "score" ? ["0", "10"] : qualitativeCompetencyOptions;
                         const fieldProps = {
-                          id, name: key, value: answers[key] ?? "", readOnly: !editing || pending, disabled: !deadline,
+                          id, name: key, value: answers[key] ?? "", readOnly: !editing || pending, disabled: !deadline || notSelected,
                           "aria-invalid": error ? true as const : undefined, "aria-describedby": error ? `${id}-error` : undefined,
-                          onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                          onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
                             const value = event.target.value;
                             setAnswers((previous) => ({ ...previous, [key]: value }));
                             setErrors((previous) => previous.filter((item) => item.key !== key));
@@ -136,8 +149,15 @@ export default function QuantitativeWorkflowEditor({ initialView }: { initialVie
                           className: `mt-1 block w-full min-w-0 rounded-lg border px-2.5 py-2 text-sm text-gray-900 read-only:bg-gray-50 disabled:bg-gray-100 ${error ? "border-red-600 ring-1 ring-red-500" : "border-gray-300"}`,
                         };
                         return <div key={key}>
-                          <label htmlFor={id} className="block text-xs font-bold text-gray-700">{label}{partner ? "（任意）" : ""}</label>
-                          {type === "area" ? <textarea rows={3} {...fieldProps} /> : <input {...fieldProps} type={type === "date" && (editing || /^\d{4}-\d{2}-\d{2}$/.test(answers[key] ?? "")) ? "date" : "text"} inputMode={type === "number" ? "decimal" : undefined} />}
+                          <label htmlFor={id} className="block text-xs font-bold text-gray-700">{label}{partner || (optional && type !== "competency") ? "（任意）" : ""}</label>
+                          {competencyKey && answers[competencyKey] && <p className="mt-1 break-words text-xs text-gray-600">{answers[competencyKey]}</p>}
+                          {select ? (
+                            <select {...fieldProps} disabled={fieldProps.disabled || fieldProps.readOnly}>
+                              <option value="">{notSelected ? "能力項目の指定なし" : type === "score" ? "選択してください" : "（指定なし）"}</option>
+                              {fieldProps.value && !options.includes(fieldProps.value) && <option value={fieldProps.value}>{fieldProps.value}</option>}
+                              {options.map((option) => <option key={option} value={option}>{option}</option>)}
+                            </select>
+                          ) : type === "area" ? <textarea rows={3} {...fieldProps} /> : <input {...fieldProps} type={type === "date" && (editing || /^\d{4}-\d{2}-\d{2}$/.test(answers[key] ?? "")) ? "date" : "text"} inputMode={type === "number" ? "decimal" : undefined} />}
                           {error && <p id={`${id}-error`} className="mt-1 text-xs font-semibold text-red-700">{error}</p>}
                         </div>;
                       })}
@@ -145,7 +165,7 @@ export default function QuantitativeWorkflowEditor({ initialView }: { initialVie
                   </div>
                 </div>
               ))}
-              {step === "monthly" && ["company", "team", "personal"].some((target) => answers[`${target}_progress`]) && (
+              {!qualitative && step === "monthly" && ["company", "team", "personal"].some((target) => answers[`${target}_progress`]) && (
                 <p className="text-xs text-gray-600">進捗数値（旧形式、①〜③）：{["company", "team", "personal"].map((target) => answers[`${target}_progress`] || "—").join(" ／ ")}</p>
               )}
             </section>
