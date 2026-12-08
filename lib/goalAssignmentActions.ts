@@ -18,11 +18,14 @@ import {
   type RosterSettings,
 } from "@/lib/goalAssignmentStore";
 import { listStaff } from "@/lib/staffServerStore";
+import { goalStageEditable, goalStatusLabel, recordGoalPeriod, type GoalStage } from "@/lib/quantitativeGoalWorkflow";
 
 export type SheetRecordInfo = {
   recordId: string;
   employeeId: string;
   status: RecordStatus;
+  stage?: GoalStage;
+  stageLabel?: string;
 };
 
 function periodTitlePrefix(period: string): string {
@@ -46,7 +49,7 @@ export async function getGoalAssignmentsAction(
   records: SheetRecordInfo[];
 }> {
   const session = await getServerSession();
-  if (!canApprove(session)) {
+  if (!session?.id || (kind !== "quantitative" && !canApprove(session))) {
     return {
       ok: false,
       message: "承認者割り当てを閲覧する権限がありません",
@@ -55,17 +58,21 @@ export async function getGoalAssignmentsAction(
       records: [],
     };
   }
-  const [assignments, roster, allRecords] = await Promise.all([
+  const [periodAssignments, roster, allRecords] = await Promise.all([
     listGoalAssignments({ period }),
     getRosterSettings(),
     listNavigatorRecords({ kind, includeAll: true }),
   ]);
 
-  // 対象期間のシートをタイトル前方一致で抽出し、設定者ごとに最新1件を採用
+  const admin = canApprove(session);
+  const assignments = admin ? periodAssignments : periodAssignments.filter((assignment) =>
+    Boolean(session.employeeId && (assignment.primaryApproverId === session.employeeId || assignment.secondaryApproverId === session.employeeId)));
+  const employeeIds = new Set(assignments.map((assignment) => assignment.employeeId));
   const prefix = periodTitlePrefix(period);
   const byEmployee = new Map<string, SheetRecordInfo & { updatedAt: string }>();
   for (const r of allRecords) {
-    if (!(r.title || "").startsWith(prefix)) continue;
+    if (!admin && !employeeIds.has(r.employeeId)) continue;
+    if (kind === "quantitative" ? recordGoalPeriod(r) !== period : !r.title.startsWith(prefix)) continue;
     const prev = byEmployee.get(r.employeeId);
     if (!prev || r.updatedAt > prev.updatedAt) {
       byEmployee.set(r.employeeId, {
@@ -73,14 +80,15 @@ export async function getGoalAssignmentsAction(
         employeeId: r.employeeId,
         status: r.status,
         updatedAt: r.updatedAt,
+        ...(kind === "quantitative" ? { stage: r.quantitativeWorkflow?.stage, stageLabel: goalStatusLabel(r) } : {}),
       });
     }
   }
   const records = Array.from(byEmployee.values()).map(
-    ({ recordId, employeeId, status }) => ({ recordId, employeeId, status })
+    ({ updatedAt: _updatedAt, ...record }) => record
   );
 
-  return { ok: true, assignments, roster, records };
+  return { ok: true, assignments, roster: admin ? roster : { order: roster.order.filter((id) => employeeIds.has(id)), excludedIds: roster.excludedIds.filter((id) => employeeIds.has(id)) }, records };
 }
 
 /** 設定者の表示順を保存（全期間・全シート共通） */
@@ -240,9 +248,15 @@ export async function getApproverNotificationsAction(): Promise<{
   const latest = new Map<string, Entry>();
   for (const r of [...quantitative, ...qualitative]) {
     if (r.status !== "submitted") continue;
-    const period = periodOf(r.title);
+    const period = r.kind === "quantitative" ? recordGoalPeriod(r) : periodOf(r.title);
     if (!period) continue;
-    if (!mine.has(`${period}__${r.employeeId}`)) continue;
+    const assignment = mine.get(`${period}__${r.employeeId}`);
+    if (!assignment) continue;
+    if (r.kind === "quantitative" && !goalStageEditable(r.quantitativeWorkflow?.stage ?? null, period, {
+      owner: r.ownerId === session.employeeId,
+      primary: assignment.primaryApproverId === session.employeeId,
+      secondary: assignment.secondaryApproverId === session.employeeId,
+    })) continue;
     const key = `${period}__${r.kind}__${r.employeeId}`;
     const prev = latest.get(key);
     if (prev && prev.updatedAt >= r.updatedAt) continue;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { NavigatorKind, RecordStatus } from "@/lib/goalNavigatorStore";
+import { needsSecondary } from "@/lib/quantitativeGoalWorkflow";
 import {
   getGoalAssignmentsAction,
   removeGoalAssignmentAction,
@@ -196,12 +197,13 @@ export default function GoalApprovalsPage({
 
   const visibleStaff = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return orderedStaff;
-    return orderedStaff.filter(
+    const eligible = isAdmin || kind !== "quantitative" ? orderedStaff : orderedStaff.filter((staff) => rows[staff.id]?.configured);
+    if (!q) return eligible;
+    return eligible.filter(
       (s) =>
         s.name.toLowerCase().includes(q) || (s.team || "").toLowerCase().includes(q)
     );
-  }, [orderedStaff, search]);
+  }, [orderedStaff, search, isAdmin, kind, rows]);
 
   const configuredCount = useMemo(
     () => Object.values(rows).filter((r) => r.configured).length,
@@ -471,7 +473,11 @@ export default function GoalApprovalsPage({
                   const secondary = row.secondaryId ? staffById.get(row.secondaryId) : undefined;
                   const secondaryStatus: RecordStatus | "none" =
                     recStatus === "approved" ? "submitted" : recStatus;
-                  const canDecide = recStatus === "submitted" && (isAdmin || row.primaryId === myEmployeeId || row.secondaryId === myEmployeeId);
+                  const quantitative = kind === "quantitative";
+                  const secondaryApplicable = !quantitative || needsSecondary(period);
+                  const primaryState = quantitative ? (rec?.stage === "primary" ? "submitted" : rec?.stage === "secondary" || rec?.stage === "complete" ? "approved" : "none") : recStatus;
+                  const secondaryState = quantitative ? (rec?.stage === "secondary" ? "submitted" : rec?.stage === "complete" ? "approved" : "none") : secondaryStatus;
+                  const canDecide = !quantitative && recStatus === "submitted" && (isAdmin || row.primaryId === myEmployeeId || row.secondaryId === myEmployeeId);
                   return (
                     <tr
                       key={s.id}
@@ -549,7 +555,7 @@ export default function GoalApprovalsPage({
                           <div>
                             <div className="font-bold text-gray-800">{s.name}</div>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <StatusBadge info={SUBMIT_STATUS[recStatus]} />
+                              <StatusBadge info={rec?.stageLabel ? { ...SUBMIT_STATUS[recStatus], label: rec.stageLabel } : SUBMIT_STATUS[recStatus]} />
                               {rec ? (
                                 <Link
                                   href={`/approvals/goal-navigators/${rec.recordId}`}
@@ -570,7 +576,7 @@ export default function GoalApprovalsPage({
                               {primary ? primary.name : "未設定"}
                             </div>
                             <StatusBadge
-                              info={primary ? APPROVE_STATUS[recStatus] : APPROVE_STATUS.none}
+                              info={primary ? APPROVE_STATUS[primaryState] : APPROVE_STATUS.none}
                             />
                           </div>
                         </div>
@@ -600,18 +606,18 @@ export default function GoalApprovalsPage({
                           <Avatar staff={secondary} size="w-7 h-7" />
                           <div>
                             <div className="text-xs font-bold text-gray-700">
-                              {secondary ? secondary.name : "未設定"}
+                              {!secondaryApplicable ? "対象外" : secondary ? secondary.name : "未設定"}
                             </div>
                             <StatusBadge
                               info={
-                                secondary
-                                  ? APPROVE_STATUS[secondaryStatus]
+                                secondary && secondaryApplicable
+                                  ? APPROVE_STATUS[secondaryState]
                                   : APPROVE_STATUS.none
                               }
                             />
                           </div>
                         </div>
-                        {isAdmin ? (
+                        {isAdmin && secondaryApplicable ? (
                           <select
                             value={row.secondaryId}
                             onChange={(e) => handleChange(s.id, "secondaryId", e.target.value)}
@@ -684,7 +690,11 @@ export default function GoalApprovalsPage({
                             ) : null}
                           </div>
                         ) : (
-                          <StatusBadge info={APPROVE_STATUS[recStatus]} />
+                          quantitative && rec ? (
+                            <Link className="text-xs font-bold text-emerald-700 underline" href={`/approvals/goal-navigators/${rec.recordId}`}>
+                              {rec.stage === "primary" && myEmployeeId && row.primaryId === myEmployeeId ? "一次承認へ" : rec.stage === "secondary" && myEmployeeId && row.secondaryId === myEmployeeId ? "二次承認へ" : "詳細"}
+                            </Link>
+                          ) : <StatusBadge info={APPROVE_STATUS[recStatus]} />
                         )}
                       </td>
                       {isAdmin ? (

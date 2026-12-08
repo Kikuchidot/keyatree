@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { goalStatusLabel } from "@/lib/quantitativeGoalWorkflow";
 import ClientDraftHistory from "@/components/goal-navigator/ClientDraftHistory";
 import HistoryEmptyState from "@/components/goal-navigator/HistoryEmptyState";
-import RecordStatusBadge from "@/components/goal-navigator/RecordStatusBadge";
 import { getMyNavigatorRecords } from "@/lib/goalNavigatorActions";
 
 function formatDate(iso?: string) {
@@ -18,7 +18,7 @@ export default async function GoalNavigatorHistoryPage() {
       <main className="mx-auto max-w-5xl space-y-5 px-4 py-6">
         <div className="flex flex-col gap-3 rounded-2xl border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-lg font-bold text-gray-800">目標設定ナビゲーター 保存履歴</h1>
+            <h1 className="text-lg font-bold text-gray-800">定量目標設定ナビゲーター 保存履歴</h1>
             <p className="mt-1 text-sm text-gray-500">本人が保存・提出した目標設定の履歴を確認できます。</p>
           </div>
           <Link href="/goal-navigator" className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-600">
@@ -45,7 +45,7 @@ export default async function GoalNavigatorHistoryPage() {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <p className="text-base font-bold text-gray-800">{record.title}</p>
-                      <RecordStatusBadge status={record.status} />
+                      <span className="text-xs font-bold text-emerald-800">{goalStatusLabel(record)}</span>
                     </div>
                     <p className="text-sm text-gray-500">{record.department}</p>
                     <p className="text-xs text-gray-400">更新日 {formatDate(record.updatedAt)}</p>
@@ -61,7 +61,7 @@ export default async function GoalNavigatorHistoryPage() {
                       詳細・進捗入力
                     </Link>
                     <Link
-                      href="/goal-navigator"
+                      href={`/my-goals/${encodeURIComponent(record.id)}`}
                       className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-bold text-gray-600 transition hover:bg-gray-50"
                     >
                       開く

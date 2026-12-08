@@ -3,6 +3,11 @@ import {
   listGoalAssignments,
 } from "@/lib/goalAssignmentStore";
 import type { NavigatorRecord, NavigatorSession } from "@/lib/goalNavigatorStore";
+import { recordGoalPeriod } from "@/lib/quantitativeGoalWorkflow";
+
+function assignmentPeriod(record: NavigatorRecord) {
+  return record.kind === "quantitative" ? recordGoalPeriod(record) : periodFromTitle(record.title);
+}
 
 /**
  * 目標設定シートのアクセス制御。
@@ -25,7 +30,7 @@ export function periodFromTitle(title: string | undefined | null): string | null
 export function dedupeRecordsByPeriod(records: NavigatorRecord[]): NavigatorRecord[] {
   const map = new Map<string, NavigatorRecord>();
   for (const r of records) {
-    const period = periodFromTitle(r.title);
+    const period = assignmentPeriod(r);
     if (!period) {
       map.set(r.id, r);
       continue;
@@ -53,7 +58,7 @@ export async function isAssignedApproverOf(
   record: NavigatorRecord
 ): Promise<boolean> {
   if (!session?.employeeId) return false;
-  const period = periodFromTitle(record.title);
+  const period = assignmentPeriod(record);
   if (!period) return false;
   const a = await getGoalAssignment(period, record.employeeId);
   if (!a) return false;
@@ -95,7 +100,7 @@ export async function filterRecordsForApprover(
   }
   if (mine.size === 0) return [];
   return records.filter((r) => {
-    const period = periodFromTitle(r.title);
+    const period = assignmentPeriod(r);
     return period ? mine.has(`${period}__${r.employeeId}`) : false;
   });
 }

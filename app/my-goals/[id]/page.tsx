@@ -1,4 +1,7 @@
 import Link from "next/link";
+import QuantitativeWorkflowEditor from "@/components/goal-navigator/QuantitativeWorkflowEditor";
+import { getServerSession } from "@/lib/goalNavigatorStore";
+import { getQuantitativeGoalEditor } from "@/lib/quantitativeGoalService";
 import RecordStatusBadge from "@/components/goal-navigator/RecordStatusBadge";
 import OwnerSheetEditor from "@/components/goal-navigator/OwnerSheetEditor";
 import { getNavigatorRecordDetail } from "@/lib/goalNavigatorActions";
@@ -34,7 +37,17 @@ export default async function MyGoalDetailPage({
   }
 
   const { record } = result;
-  const a = record.answers || {};
+  if (record.kind === "quantitative") {
+    const session = await getServerSession();
+    const loaded = session?.id && await getQuantitativeGoalEditor(session, id, null);
+    return (
+      <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+        <Link href="/goal-navigator" className="text-sm font-bold text-emerald-800">← 定量目標設定ナビゲーター</Link>
+        <h1 className="text-lg font-bold text-gray-800">{record.title}</h1>
+        {loaded && loaded.ok ? <QuantitativeWorkflowEditor initialView={loaded.view} /> : <p>シートを読み込めませんでした。</p>}
+      </main>
+    );
+  }
   const template = await getSheetTemplateAction();
 
   return (
@@ -49,7 +62,7 @@ export default async function MyGoalDetailPage({
             </div>
             <h1 className="text-lg font-bold text-gray-800">{record.title}</h1>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-gray-500">{record.kind === "quantitative" ? "定量目標" : "定性目標"} · {record.department}</span>
+              <span className="text-xs text-gray-500">定性目標 · {record.department}</span>
               <RecordStatusBadge status={record.status} />
             </div>
           </div>

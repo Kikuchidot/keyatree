@@ -1,19 +1,13 @@
-import { canApprove, getServerSession } from "@/lib/goalNavigatorStore";
+import { getServerSession } from "@/lib/goalNavigatorStore";
 import { listStaff } from "@/lib/staffServerStore";
 import { getApprovalAccess } from "@/lib/goalNavigatorActions";
 import { getAssignedEmployeeIds, isGoalAdmin } from "@/lib/goalAccess";
 import Link from "next/link";
+import { todayJst } from "@/lib/quantitativeGoalWorkflow";
 import GoalApprovalsPage from "./_components/GoalApprovalsPage";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-function currentPeriod(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
 
 export default async function GoalNavigatorApprovalPage() {
   const session = await getServerSession();
@@ -49,7 +43,7 @@ export default async function GoalNavigatorApprovalPage() {
 
   return (
     <GoalApprovalsPage
-      initialPeriod={currentPeriod()}
+      initialPeriod={todayJst().slice(0, 7)}
       initialStaff={visibleStaff.map((s) => ({
         id: s.id,
         name: s.name,

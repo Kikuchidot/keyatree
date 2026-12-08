@@ -45,6 +45,14 @@ export async function saveNavigatorRecord(input: {
     return { ok: false as const, message: "ログイン情報を確認できませんでした" };
   }
 
+  if (input.kind !== "qualitative") return { ok: false as const, message: "定量シートは定量ナビから操作してください。" };
+  if (input.id) {
+    const existing = await getNavigatorRecordById(input.id);
+    if (!existing || existing.kind !== input.kind || !isOwnerOf(session, existing)) {
+      return { ok: false as const, message: "このシートを保存する権限がありません。" };
+    }
+  }
+
   const employeeId = session.employeeId || input.answers.employeeId || "external";
   const ownerId = session.employeeId || session.id || input.answers.employeeId || input.answers.email || session.email;
   const employeeName = input.answers.name || session.name;
@@ -94,6 +102,7 @@ export async function approveNavigatorRecordAction(recordId: string, comment?: s
   }
   const target = await getNavigatorRecordById(recordId);
   if (!target) return { ok: false as const, message: "対象レコードが見つかりません" };
+  if (target.kind === "quantitative") return { ok: false as const, message: "定量シートは現在の段階の画面から操作してください。" };
   if (!isGoalAdmin(session) && !(await isAssignedApproverOf(session, target))) {
     return { ok: false as const, message: "承認権限がありません" };
   }
@@ -123,6 +132,7 @@ export async function rejectNavigatorRecordAction(recordId: string, comment: str
   }
   const target = await getNavigatorRecordById(recordId);
   if (!target) return { ok: false as const, message: "対象レコードが見つかりません" };
+  if (target.kind === "quantitative") return { ok: false as const, message: "定量シートは現在の段階の画面から操作してください。" };
   if (!isGoalAdmin(session) && !(await isAssignedApproverOf(session, target))) {
     return { ok: false as const, message: "承認権限がありません" };
   }
@@ -192,6 +202,7 @@ export async function setTempEditAction(
 
   const target = await getNavigatorRecordById(recordId);
   if (!target) return { ok: false as const, message: "対象レコードが見つかりません" };
+  if (target.kind === "quantitative") return { ok: false as const, message: "定量シートは現在の段階の画面から操作してください。" };
   if (enable && target.status !== "approved") {
     return { ok: false as const, message: "承認済みのシートのみ一時差戻できます" };
   }
@@ -221,6 +232,7 @@ export async function addProgressUpdateAction(recordId: string, body: string, pe
 
   const target = await getNavigatorRecordById(recordId);
   if (!target) return { ok: false as const, message: "対象レコードが見つかりません" };
+  if (target.kind === "quantitative") return { ok: false as const, message: "定量シートは現在の段階の画面から操作してください。" };
 
   const isOwner = isOwnerOf(session, target);
   if (!isOwner && !isGoalAdmin(session) && !(await isAssignedApproverOf(session, target))) {
@@ -250,6 +262,7 @@ export async function addProgressReplyAction(recordId: string, updateId: string,
 
   const target = await getNavigatorRecordById(recordId);
   if (!target) return { ok: false as const, message: "対象レコードが見つかりません" };
+  if (target.kind === "quantitative") return { ok: false as const, message: "定量シートは現在の段階の画面から操作してください。" };
 
   const isOwner = isOwnerOf(session, target);
   const approver = isGoalAdmin(session) || (await isAssignedApproverOf(session, target));
@@ -277,6 +290,7 @@ export async function updateGoalMetricsAction(recordId: string, patch: Record<st
 
   const target = await getNavigatorRecordById(recordId);
   if (!target) return { ok: false as const, message: "対象レコードが見つかりません" };
+  if (target.kind === "quantitative") return { ok: false as const, message: "定量シートは現在の段階の画面から操作してください。" };
 
   const isOwner = isOwnerOf(session, target);
   if (!isOwner && !isGoalAdmin(session) && !(await isAssignedApproverOf(session, target))) {
@@ -344,6 +358,7 @@ export async function updateNavigatorAnswersAction(
 
   const target = await getNavigatorRecordById(recordId);
   if (!target) return { ok: false as const, message: "対象レコードが見つかりません" };
+  if (target.kind === "quantitative") return { ok: false as const, message: "定量シートは現在の段階の画面から操作してください。" };
 
   if (!isGoalAdmin(session) && !(await isAssignedApproverOf(session, target))) {
     return { ok: false as const, message: "編集する権限がありません（承認者のみ）" };
@@ -384,6 +399,7 @@ export async function updateOwnNavigatorAnswersAction(
 
   const target = await getNavigatorRecordById(recordId);
   if (!target) return { ok: false as const, message: "対象レコードが見つかりません" };
+  if (target.kind === "quantitative") return { ok: false as const, message: "定量シートは現在の段階の画面から操作してください。" };
 
   const isOwner = isOwnerOf(session, target);
   const approver = isGoalAdmin(session) || (await isAssignedApproverOf(session, target));
@@ -429,6 +445,7 @@ export async function addItemCommentAction(
 
   const record0 = await getNavigatorRecordById(recordId);
   if (!record0) return { ok: false as const, message: "対象レコードが見つかりません" };
+  if (record0.kind === "quantitative") return { ok: false as const, message: "定量シートは現在の段階の画面から操作してください。" };
 
   if (!isGoalAdmin(session) && !(await isAssignedApproverOf(session, record0))) {
     return { ok: false as const, message: "コメントする権限がありません（承認者のみ）" };

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import type { QuantitativeWorkflow } from "./quantitativeGoalWorkflow";
 import { cookies } from "next/headers";
 import { getSupabaseAdmin, isSupabaseEnabled } from "@/lib/supabaseServer";
 import { verifySignedSessionToken } from "@/lib/sessionToken";
@@ -104,6 +106,7 @@ export type NavigatorRecord = {
   lastEditedAt?: string;
   tempEdit?: TempEditState;
   fieldEdits?: Record<string, FieldEdit>;
+  quantitativeWorkflow?: QuantitativeWorkflow;
 };
 
 type AuditActor = {
@@ -274,7 +277,7 @@ export async function listNavigatorRecords(params: {
     })
     .map((record) => ({
       ...record,
-      answers: normalizeLegacyAnswers(record.answers || {}, record.kind),
+      answers: record.quantitativeWorkflow ? record.answers : normalizeLegacyAnswers(record.answers || {}, record.kind),
     }));
   return filtered.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -435,7 +438,7 @@ export async function getNavigatorRecordById(recordId: string): Promise<Navigato
   if (!record) return null;
   return {
     ...record,
-    answers: normalizeLegacyAnswers(record.answers || {}, record.kind),
+    answers: record.quantitativeWorkflow ? record.answers : normalizeLegacyAnswers(record.answers || {}, record.kind),
   };
 }
 
@@ -779,4 +782,52 @@ export async function addItemComment(
   record.itemComments = [...(record.itemComments ?? []), entry];
   record.updatedAt = now;
   return record;
+}
+
+export async function saveQuantitativeWorkflowRecord(
+  existing: NavigatorRecord | null,
+  record: NavigatorRecord,
+  actor: AuditActor,
+): Promise<boolean> {
+  if (isSupabaseEnabled()) {
+    const supabase = getSupabaseAdmin();
+    await ensureBucket(supabase);
+    const bucket = supabase.storage.from(BUCKET);
+    const path = recordPath(record.id);
+    const lockKey = createHash("sha256").update(JSON.stringify([record.id, existing?.updatedAt])).digest("hex");
+    const lockPath = `workflow-locks/${lockKey}.json`;
+    if (existing) {
+      const { error } = await bucket.upload(lockPath, JSON.stringify({ revision: existing.updatedAt }), {
+        contentType: "application/json", upsert: false, cacheControl: "0",
+      });
+      if (error) {
+        if (/duplicate|already exists/i.test(error.message)) return false;
+        throw new Error(error.message);
+      }
+    }
+    try {
+      const before = await getJson<NavigatorRecord>(supabase, path);
+      if (before?.updatedAt !== existing?.updatedAt) return false;
+      const saved = { ...record, answers: { ...before?.answers, ...record.answers } };
+      const { error } = await bucket.upload(path, JSON.stringify(saved), {
+        contentType: "application/json", upsert: Boolean(before), cacheControl: "0",
+      });
+      if (error) {
+        if (!before && /duplicate|already exists/i.test(error.message)) return false;
+        throw new Error(error.message);
+      }
+      await writeAuditLog(supabase, {
+        entityId: record.id, operation: before ? "update" : "create", beforeData: before, afterData: saved, actor,
+      });
+      return true;
+    } finally {
+      if (existing) await bucket.remove([lockPath]);
+    }
+  }
+  const records = getStore();
+  const index = records.findIndex((item) => item.id === record.id);
+  if (records[index]?.updatedAt !== existing?.updatedAt) return false;
+  if (index < 0) records.unshift(record);
+  else records[index] = { ...record, answers: { ...records[index].answers, ...record.answers } };
+  return true;
 }

@@ -112,20 +112,21 @@ export async function listGoalAssignments(params?: {
   // 旧形式（period__kind__employeeId）のデータも期間が一致すれば読み替える。
   // 同一設定者に新旧両方ある場合は新形式（period__employeeId）を優先。
   const filtered = items.filter((a) => !params?.period || a.period === params.period);
-  const byEmployee = new Map<string, GoalAssignment>();
+  const byPeriodAndEmployee = new Map<string, GoalAssignment>();
   for (const a of filtered.sort((x, y) => x.updatedAt.localeCompare(y.updatedAt))) {
     const id = a.id;
     const isNewFormat = id === assignmentId(a.period, a.employeeId);
-    const prev = byEmployee.get(a.employeeId);
+    const key = assignmentId(a.period, a.employeeId);
+    const prev = byPeriodAndEmployee.get(key);
     if (!prev) {
-      byEmployee.set(a.employeeId, a);
+      byPeriodAndEmployee.set(key, a);
     } else {
       const prevIsNew = prev.id === assignmentId(prev.period, prev.employeeId);
-      if (isNewFormat && !prevIsNew) byEmployee.set(a.employeeId, a);
-      else if (isNewFormat === prevIsNew) byEmployee.set(a.employeeId, a); // より新しい方
+      if (isNewFormat && !prevIsNew) byPeriodAndEmployee.set(key, a);
+      else if (isNewFormat === prevIsNew) byPeriodAndEmployee.set(key, a); // より新しい方
     }
   }
-  return Array.from(byEmployee.values()).sort((a, b) =>
+  return Array.from(byPeriodAndEmployee.values()).sort((a, b) =>
     a.employeeName.localeCompare(b.employeeName, "ja")
   );
 }

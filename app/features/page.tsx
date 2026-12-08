@@ -41,7 +41,7 @@ const features: Feature[] = [
     icon: "目標",
     color: "text-emerald-600",
     bgLight: "bg-emerald-50",
-    title: "目標設定ナビゲーター",
+    title: "定量目標設定ナビゲーター",
     desc: "1問ずつ進みながら定量目標を設定し、最終レポート生成まで体験できるウィザードUIデモ。",
     tags: ["デモ", "定量目標", "ウィザードUI"],
     status: "公開中",

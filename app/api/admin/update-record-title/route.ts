@@ -35,6 +35,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "not found" }, { status: 404 });
     }
 
+    if (existing.kind === "quantitative") return NextResponse.json({ error: "quantitative title is fixed" }, { status: 403 });
+
     const updated = await upsertNavigatorRecord({
       id: existing.id,
       ownerId: existing.ownerId,
