@@ -195,6 +195,7 @@ export default function GoalApprovalsPage({
   );
 
   const [reviewOnly, setReviewOnly] = useState(false);
+  const [editingOrder, setEditingOrder] = useState(false);
   const matchingStaff = useMemo(() => {
     const query = search.trim().toLowerCase();
     return orderedStaff.filter((staff) =>
@@ -210,8 +211,12 @@ export default function GoalApprovalsPage({
       (record?.stage === "secondary" && rows[id]?.secondaryId === myEmployeeId)
     )));
   }).map(({ id }) => id)), [matchingStaff, loading, records, rows, myEmployeeId]);
-  const visibleStaff = reviewOnly ? matchingStaff.filter(({ id }) => reviewIds.has(id)) : matchingStaff;
-  const canReorder = isAdmin && !reviewOnly;
+  const pendingStaff = matchingStaff.filter(({ id }) => reviewIds.has(id));
+  const visibleStaff = reviewOnly ? pendingStaff : editingOrder ? matchingStaff : [
+    ...pendingStaff,
+    ...matchingStaff.filter(({ id }) => !reviewIds.has(id)),
+  ];
+  const canReorder = isAdmin && editingOrder && !reviewOnly;
 
   const configuredCount = useMemo(
     () => Object.values(rows).filter((r) => r.configured).length,
@@ -328,20 +333,20 @@ export default function GoalApprovalsPage({
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <main className="max-w-5xl mx-auto px-4 py-8 space-y-6">
+      <main className="max-w-5xl mx-auto px-4 py-4 space-y-3 min-[769px]:py-8 min-[769px]:space-y-6">
         <div>
           <h1 className="text-xl font-black text-gray-800">
-            目標設定・定性目標 承認申請一覧
+            {kind === "quantitative" ? "定量目標設定" : "定性目標設定"}の承認一覧
           </h1>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="hidden text-xs text-gray-500 mt-1 min-[769px]:block">
             対象期間と提出ファイルを選択し、設定者ごとに申請を確認・承認してください。
             管理者以外は、自分が担当承認者として割り当てられた設定者のみが表示されます。
           </p>
         </div>
 
         {/* 対象期間・ファイル指定（全員共通） */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-          <div className="flex flex-wrap items-end gap-6">
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-3 min-[769px]:p-5">
+          <div className="flex flex-wrap items-end gap-2 min-[769px]:gap-6">
             <div>
               <label className="block text-[11px] font-bold text-gray-500 mb-1">
                 対象期間
@@ -363,6 +368,7 @@ export default function GoalApprovalsPage({
                     key={k}
                     type="button"
                     onClick={() => setKind(k)}
+                    aria-pressed={kind === k}
                     className={`min-h-11 whitespace-nowrap px-3 py-2 text-xs min-[769px]:px-4 min-[769px]:text-sm font-bold transition-colors ${
                       kind === k
                         ? "bg-emerald-600 text-white"
@@ -374,7 +380,7 @@ export default function GoalApprovalsPage({
                 ))}
               </div>
             </div>
-            <div className="text-sm font-black text-gray-700 pb-2">
+            <div className="hidden text-sm font-black text-gray-700 pb-2 min-[769px]:block">
               {periodLabel(period)}｜{KIND_LABEL[kind]}
             </div>
           </div>
@@ -388,20 +394,26 @@ export default function GoalApprovalsPage({
 
         {/* 対象者一覧 */}
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
+          <div className="px-3 py-2 border-b border-gray-100 flex flex-wrap items-center gap-x-2 gap-y-1 min-[769px]:p-4">
             <h2 className="text-sm font-black text-gray-800">対象者一覧</h2>
             <button
               type="button"
               aria-pressed={reviewOnly}
-              onClick={() => setReviewOnly(!reviewOnly)}
+              onClick={() => {
+                setReviewOnly(!reviewOnly);
+                setEditingOrder(false);
+              }}
               className={`${styles.reviewFilter} min-h-11 whitespace-nowrap rounded-lg border px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-emerald-600`}
             >
               要対応のみ{!loading && <span className="ml-1 tabular-nums">{reviewIds.size}件</span>}
             </button>
-            {canReorder && (
-              <span className="hidden text-[11px] text-gray-500 min-[1024px]:inline">
-                行をドラッグして並び替え
-              </span>
+            {isAdmin && (
+              <button type="button" aria-pressed={editingOrder} onClick={() => {
+                setEditingOrder(!editingOrder);
+                setReviewOnly(false);
+              }} className="min-h-11 whitespace-nowrap px-1 text-xs font-medium text-gray-600 hover:text-gray-900">
+                {editingOrder ? "並べ替えを終了" : "並べ替え"}
+              </button>
             )}
             <div className="hidden flex-1 min-[769px]:block" />
             <input
@@ -425,8 +437,7 @@ export default function GoalApprovalsPage({
                   <th role="columnheader" className="px-5 py-3 font-bold">設定者</th>
                   <th role="columnheader" className="px-4 py-3 font-bold">一次承認者</th>
                   <th role="columnheader" className="px-4 py-3 font-bold">二次承認者</th>
-                  <th role="columnheader" className="px-4 py-3 font-bold">提出状況</th>
-                  {isAdmin ? <th role="columnheader" className="px-4 py-3 font-bold w-20">対象</th> : null}
+                  <th role="columnheader" className="px-4 py-3 font-bold">提出状況・操作</th>
                 </tr>
               </thead>
               <tbody role="rowgroup" className="min-[769px]:divide-y min-[769px]:divide-gray-100">
@@ -607,17 +618,15 @@ export default function GoalApprovalsPage({
                         ) : null}
                       </td>
                       <td role="cell" className={`${styles.actions} px-4 py-3`}>
+                        {!loading && rec?.legacyReviewRevision && (
+                          <LegacyGoalReview key={rec.recordId} recordId={rec.recordId} revision={rec.legacyReviewRevision} className={styles.review} onReviewed={() => load(period, kind)} />
+                        )}
                         {rec && (
-                          <Link className="text-xs font-bold text-emerald-700 underline min-[769px]:mr-2" href={`/approvals/goal-navigators/${rec.recordId}`}>
-                            シートを開く
+                          <Link className={`${styles.sheetLink} whitespace-nowrap text-xs font-bold`} href={`/approvals/goal-navigators/${rec.recordId}`}>
+                            {needsMyReview && rec.stage ? "シートを開いて承認へ" : "シートを開く"}
                           </Link>
                         )}
-                        {rec ? (
-                          <Link className={needsMyReview && rec.stage ? styles.nextAction : "whitespace-nowrap text-xs font-bold text-emerald-700 underline"} href={`/approvals/goal-navigators/${rec.recordId}`}>
-                            {rec.stage === "primary" && myEmployeeId && row.primaryId === myEmployeeId ? "一次承認へ" : rec.stage === "secondary" && myEmployeeId && row.secondaryId === myEmployeeId ? "二次承認へ" : "詳細"}
-                          </Link>
-                        ) : <StatusBadge info={APPROVE_STATUS[recStatus]} />}
-                        {isAdmin && <button type="button" className={styles.editAssignees} aria-expanded={assigneesExpanded}
+                        {isAdmin && <button type="button" className={`${styles.editAssignees} ${styles.secondaryAction}`} aria-expanded={assigneesExpanded}
                             aria-label={`承認者変更：${s.name}`}
                             onClick={() => setExpandedAssignees((current) => {
                               const next = new Set(current);
@@ -625,32 +634,23 @@ export default function GoalApprovalsPage({
                               else next.add(s.id);
                               return next;
                             })}>{assigneesExpanded ? "変更欄を閉じる" : "承認者変更"}</button>}
-                        {!loading && rec?.legacyReviewRevision && (
-                          <LegacyGoalReview key={rec.recordId} recordId={rec.recordId} revision={rec.legacyReviewRevision} className={styles.review} onReviewed={() => load(period, kind)} />
-                        )}
-                      </td>
-                      {isAdmin ? (
-                        <td role="cell" className={`${styles.target} px-4 py-3`}>
+                        {isAdmin && (
                           <button
                             type="button"
                             onClick={() => toggleTarget(s.id)}
                             disabled={loading}
-                            className={`text-[11px] font-bold px-2.5 py-1 rounded-full border transition-colors ${
-                              isTarget
-                                ? "bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200"
-                                : "bg-gray-200 text-gray-500 border-gray-300 hover:bg-gray-300"
-                            }`}
+                            className={styles.secondaryAction}
                           >
-                            {isTarget ? "対象" : "対象外"}
+                            {isTarget ? "一覧の対象から外す" : "一覧の対象に戻す"}
                           </button>
-                        </td>
-                      ) : null}
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
                 {!loading && visibleStaff.length === 0 ? (
                   <tr role="row">
-                    <td role="cell" colSpan={isAdmin ? 5 : 4} className={`${styles.empty} px-5 py-8 text-center text-sm text-gray-400`}>
+                    <td role="cell" colSpan={4} className={`${styles.empty} px-5 py-8 text-center text-sm text-gray-400`}>
                       {reviewOnly && !search.trim() ? "対応が必要な提出はありません" : "検索条件に一致する設定者がいません"}
                     </td>
                   </tr>
