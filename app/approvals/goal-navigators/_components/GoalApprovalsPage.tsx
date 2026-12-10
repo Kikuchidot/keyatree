@@ -194,15 +194,24 @@ export default function GoalApprovalsPage({
     [order, staffById]
   );
 
-  const visibleStaff = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const eligible = isAdmin ? orderedStaff : orderedStaff.filter((staff) => rows[staff.id]?.configured);
-    if (!q) return eligible;
-    return eligible.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) || (s.team || "").toLowerCase().includes(q)
+  const [reviewOnly, setReviewOnly] = useState(false);
+  const matchingStaff = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return orderedStaff.filter((staff) =>
+      (isAdmin || rows[staff.id]?.configured) &&
+      (staff.name.toLowerCase().includes(query) || (staff.team || "").toLowerCase().includes(query))
     );
   }, [orderedStaff, search, isAdmin, rows]);
+  const reviewIds = useMemo(() => new Set(matchingStaff.filter(({ id }) => {
+    if (loading) return false;
+    const record = records[id];
+    return Boolean(record?.legacyReviewRevision || (myEmployeeId && (
+      (record?.stage === "primary" && rows[id]?.primaryId === myEmployeeId) ||
+      (record?.stage === "secondary" && rows[id]?.secondaryId === myEmployeeId)
+    )));
+  }).map(({ id }) => id)), [matchingStaff, loading, records, rows, myEmployeeId]);
+  const visibleStaff = reviewOnly ? matchingStaff.filter(({ id }) => reviewIds.has(id)) : matchingStaff;
+  const canReorder = isAdmin && !reviewOnly;
 
   const configuredCount = useMemo(
     () => Object.values(rows).filter((r) => r.configured).length,
@@ -381,12 +390,20 @@ export default function GoalApprovalsPage({
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-black text-gray-800">対象者一覧</h2>
-            {isAdmin ? (
-              <span className="hidden text-[11px] text-gray-400 font-medium min-[769px]:inline">
-                行をドラッグして並び替えできます
+            <button
+              type="button"
+              aria-pressed={reviewOnly}
+              onClick={() => setReviewOnly(!reviewOnly)}
+              className={`${styles.reviewFilter} min-h-11 whitespace-nowrap rounded-lg border px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-emerald-600`}
+            >
+              要対応のみ{!loading && <span className="ml-1 tabular-nums">{reviewIds.size}件</span>}
+            </button>
+            {canReorder && (
+              <span className="hidden text-[11px] text-gray-500 min-[1024px]:inline">
+                行をドラッグして並び替え
               </span>
-            ) : null}
-            <div className="flex-1" />
+            )}
+            <div className="hidden flex-1 min-[769px]:block" />
             <input
               type="search"
               value={search}
@@ -431,17 +448,15 @@ export default function GoalApprovalsPage({
                   const secondary = row.secondaryId ? staffById.get(row.secondaryId) : undefined;
                   const secondaryApplicable = needsSecondary(period);
                   const primaryState = rec?.stage === "primary" ? "submitted" : rec?.stage === "secondary" || rec?.stage === "complete" ? "approved" : "none";
-                  const needsMyReview = !loading && Boolean(rec?.legacyReviewRevision ||
-                    (myEmployeeId && ((rec?.stage === "primary" && row.primaryId === myEmployeeId) ||
-                      (rec?.stage === "secondary" && row.secondaryId === myEmployeeId))));
+                  const needsMyReview = reviewIds.has(s.id);
                   const secondaryState = rec?.stage === "secondary" ? "submitted" : rec?.stage === "complete" ? "approved" : "none";
                   return (
                     <tr
                       key={s.id}
                       role="row"
-                      draggable={isAdmin}
+                      draggable={canReorder}
                       onDragStart={(e) => {
-                        if (!isAdmin) return;
+                        if (!canReorder) return;
                         setDragId(s.id);
                         e.dataTransfer.effectAllowed = "move";
                         try {
@@ -451,22 +466,22 @@ export default function GoalApprovalsPage({
                         }
                       }}
                       onDragEnd={() => {
-                        if (!isAdmin) return;
+                        if (!canReorder) return;
                         setDragId(null);
                         setDragOverId(null);
                       }}
                       onDragOver={(e) => {
-                        if (!isAdmin) return;
+                        if (!canReorder) return;
                         e.preventDefault();
                         e.dataTransfer.dropEffect = "move";
                         setDragOverId(s.id);
                       }}
                       onDragLeave={() => {
-                        if (!isAdmin) return;
+                        if (!canReorder) return;
                         setDragOverId((prev) => (prev === s.id ? null : prev));
                       }}
                       onDrop={(e) => {
-                        if (!isAdmin) return;
+                        if (!canReorder) return;
                         e.preventDefault();
                         const dropped = dragId || e.dataTransfer.getData("text/plain");
                         setDragId(null);
@@ -475,7 +490,7 @@ export default function GoalApprovalsPage({
                       }}
                       className={[
                         needsMyReview ? styles.attention : "",
-                        isAdmin ? "cursor-grab active:cursor-grabbing" : "",
+                        canReorder ? "cursor-grab active:cursor-grabbing" : "",
                         isDragging ? "opacity-40" : "",
                         isDragOver ? "border-t-2 border-t-emerald-500" : "",
                         isTarget ? "hover:bg-gray-50/60" : "bg-gray-50/80 opacity-60",
@@ -483,8 +498,8 @@ export default function GoalApprovalsPage({
                     >
                       <td role="cell" className={`${styles.person} px-5 py-3`}>
                         <div className="flex items-center gap-2">
-                          {isAdmin ? (
-                            <div className="flex gap-0.5">
+                          {canReorder ? (
+                            <div className="flex shrink-0 gap-0.5">
                               <button
                                 type="button"
                                 onClick={() => move(s.id, -1)}
@@ -505,7 +520,7 @@ export default function GoalApprovalsPage({
                               </button>
                             </div>
                           ) : null}
-                          {isAdmin ? (
+                          {canReorder ? (
                             <span className={`${styles.grip} text-gray-300 select-none`} aria-hidden="true">
                               ⠿
                             </span>
@@ -636,7 +651,7 @@ export default function GoalApprovalsPage({
                 {!loading && visibleStaff.length === 0 ? (
                   <tr role="row">
                     <td role="cell" colSpan={isAdmin ? 5 : 4} className={`${styles.empty} px-5 py-8 text-center text-sm text-gray-400`}>
-                      該当する提出者がいません
+                      {reviewOnly && !search.trim() ? "対応が必要な提出はありません" : "検索条件に一致する設定者がいません"}
                     </td>
                   </tr>
                 ) : null}

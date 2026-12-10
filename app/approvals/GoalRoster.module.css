@@ -59,12 +59,29 @@
     white-space: nowrap;
   }
 
-  .table .approver {
+  .table tbody > tr > td.approver {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    align-items: center;
+    gap: .375rem;
     border-top: 1px solid var(--color-gray-100);
   }
 
-  .table .approver > div:first-of-type {
-    margin-bottom: .25rem;
+  .table .approver > p, .table .approver > div:first-of-type {
+    margin-bottom: 0;
+    min-width: 0;
+  }
+
+  .table .approver > p {
+    white-space: nowrap;
+  }
+
+  .table .approver > div:first-of-type > div {
+    flex-wrap: nowrap;
+  }
+
+  .table .approver select, .table .approver > div:not(:first-of-type) {
+    grid-column: 1 / -1;
   }
 
   .table .approver select {
@@ -80,19 +97,15 @@
   }
 
   .table .review {
-    display: contents;
-  }
-
-  .table .review > div {
+    order: -1;
+    width: 100%;
+    max-width: none;
     margin: 0;
   }
 
-  .table .review form {
-    flex: 1 0 100%;
-  }
-
-  .table .target {
-    justify-self: end;
+  .table .review > div > button {
+    flex: 1;
+    font-size: .875rem;
   }
 
   .table button, .table select, .table a {
@@ -106,6 +119,18 @@
     align-items: center;
     padding-inline: .25rem;
   }
+}
+
+.reviewFilter {
+  border-color: var(--color-emerald-200);
+  background: var(--color-emerald-50);
+  color: var(--color-emerald-900);
+}
+
+.reviewFilter[aria-pressed="true"] {
+  border-color: var(--color-emerald-700);
+  background: var(--color-emerald-700);
+  color: white;
 }
 
 .editAssignees {
@@ -163,22 +188,20 @@
     font-weight: 700;
   }
 
-  .table .actions > a:not(.nextAction), .table .editAssignees {
-    order: 1;
-  }
-
-  .table .actions form, .table .actions [role="alert"] {
-    order: 2;
+  .table .review form, .table .review [role="alert"] {
     width: 100%;
   }
 
   .table tbody > tr > td.target {
     grid-column: 1 / -1;
-    justify-self: start;
+    justify-self: end;
     padding-top: 0;
   }
 
   .table .actions a.nextAction {
+    flex: 1 0 100%;
+    justify-content: center;
+    font-size: .875rem;
     padding-inline: .75rem;
   }
 }
