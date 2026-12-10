@@ -155,7 +155,9 @@ export function MvgRemovalRequests({ version, onReviewed }: { version: number; o
             <span className="whitespace-nowrap rounded-full bg-white px-2 py-1 text-xs font-bold">{statusText[row.status]}</span>
           </div>
           <p className="text-xs text-gray-600">申請：{displayTime(row.requestedAt)}{row.resolvedAt ? ` ・ 審査：${displayTime(row.resolvedAt)}` : ""}</p>
-          <p className="text-sm font-semibold [overflow-wrap:anywhere]">対象投票：{row.recipient} さんへ（{row.votedAt}）</p>
+          <p className="text-sm font-semibold [overflow-wrap:anywhere]">
+            対象投票：{row.recipient} さんへ <span className="inline-block whitespace-nowrap">（{row.votedAt}）</span>
+          </p>
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">{row.message}</p>
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-gray-600">理由：{row.reason || "記入なし"}</p>
           {row.status === "pending" && <div className="flex flex-wrap gap-2">
