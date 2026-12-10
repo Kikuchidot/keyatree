@@ -1,5 +1,6 @@
 "use server";
 
+import { isLegacyGoalPending } from "@/lib/legacyGoalReview";
 import { revalidatePath } from "next/cache";
 import {
   canApprove,
@@ -26,6 +27,7 @@ export type SheetRecordInfo = {
   status: RecordStatus;
   stage?: GoalStage;
   stageLabel?: string;
+  legacyReviewRevision?: string;
 };
 
 export async function getGoalAssignmentAccess(): Promise<boolean> {
@@ -76,6 +78,7 @@ export async function getGoalAssignmentsAction(
         updatedAt: r.updatedAt,
         stage: getGoalWorkflow(r)?.stage,
         stageLabel: goalStatusLabel(r),
+        legacyReviewRevision: isLegacyGoalPending(r) ? r.updatedAt : undefined,
       });
     }
   }

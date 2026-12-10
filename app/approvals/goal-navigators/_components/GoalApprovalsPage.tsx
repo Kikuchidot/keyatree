@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import LegacyGoalReview from "./LegacyGoalReview";
 import type { NavigatorKind, RecordStatus } from "@/lib/goalNavigatorStore";
 import { needsSecondary } from "@/lib/quantitativeGoalWorkflow";
 import {
@@ -514,6 +515,9 @@ export default function GoalApprovalsPage({
                                 </Link>
                               ) : null}
                             </div>
+                            {!loading && rec?.legacyReviewRevision && (
+                              <LegacyGoalReview key={rec.recordId} recordId={rec.recordId} revision={rec.legacyReviewRevision} onReviewed={() => load(period, kind)} />
+                            )}
                           </div>
                         </div>
                       </td>

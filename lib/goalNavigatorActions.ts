@@ -1,6 +1,8 @@
 "use server";
 
-import { getNavigatorRecordById, getServerSession, listNavigatorRecords, type ItemComment, type NavigatorKind, type NavigatorRecord } from "@/lib/goalNavigatorStore";
+import { revalidatePath } from "next/cache";
+import { isLegacyGoalPending, legacyGoalReviewUpdate } from "@/lib/legacyGoalReview";
+import { saveGoalWorkflowRecord, getNavigatorRecordById, getServerSession, listNavigatorRecords, type ItemComment, type NavigatorKind, type NavigatorRecord } from "@/lib/goalNavigatorStore";
 import { filterRecordsForApprover, hasApproverAccess, isAssignedApproverOf, isGoalAdmin, isOwnerOf, dedupeRecordsByPeriod } from "@/lib/goalAccess";
 import { getStaff } from "@/lib/staffServerStore";
 import { publicNavigatorRecord } from "@/lib/gradePrivacy";
@@ -21,6 +23,39 @@ export async function updateGoalMetricsAction(_recordId: string, _patch: Record<
 export async function updateNavigatorAnswersAction(_recordId: string, _answers: Record<string, string>) { return workflowRequired(); }
 export async function updateOwnNavigatorAnswersAction(_recordId: string, _answers: Record<string, string>) { return workflowRequired(); }
 export async function addItemCommentAction(_recordId: string, _target: ItemComment["target"], _body: string) { return workflowRequired(); }
+
+export async function reviewLegacyNavigatorAction(
+  recordId: string, revision: string, decision: "approve" | "reject", comment: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (typeof recordId !== "string" || !recordId || recordId.length > 256 || typeof revision !== "string" || !revision ||
+      (decision !== "approve" && decision !== "reject") || typeof comment !== "string" || comment.length > 2000) {
+    return { ok: false, message: "入力内容を確認してください。" };
+  }
+  const session = await getServerSession();
+  if (!session?.id) return { ok: false, message: "ログイン情報を確認できませんでした。" };
+  try {
+    const target = await getNavigatorRecordById(recordId, { raw: true });
+    if (!target || target.id !== recordId || (!isGoalAdmin(session) && !(await isAssignedApproverOf(session, target)))) {
+      return { ok: false, message: "承認権限がありません。" };
+    }
+    if (!isLegacyGoalPending(target) || target.updatedAt !== revision) {
+      return { ok: false, message: "シートの状態が変わりました。再読み込みしてください。" };
+    }
+    const reviewer = session.name || "承認者";
+    const now = new Date(Math.max(Date.now(), (Date.parse(target.updatedAt) || 0) + 1)).toISOString();
+    const updated = legacyGoalReviewUpdate(target, decision, comment, reviewer, now);
+    if (!updated) return { ok: false, message: "差戻しの理由を入力してください。" };
+    if (!(await saveGoalWorkflowRecord(target, updated, { actorId: session.id, actorName: reviewer }, decision))) {
+      return { ok: false, message: "シートの状態が変わりました。再読み込みしてください。" };
+    }
+    for (const path of ["/approvals/goal-navigators", "/approvals/goal-navigators/approved", "/approvals/goal-navigators/[id]", "/my-goals", "/my-goals/[id]"]) {
+      revalidatePath(path, "page");
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, message: "処理できませんでした。再読み込みして状態を確認してください。" };
+  }
+}
 
 export async function getNavigatorRecordDetail(recordId: string): Promise<
   | {

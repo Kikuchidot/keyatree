@@ -427,7 +427,7 @@ export async function approveNavigatorRecord(recordId: string, approverName: str
 }
 
 // ---- Single record fetch ----
-export async function getNavigatorRecordById(recordId: string): Promise<NavigatorRecord | null> {
+export async function getNavigatorRecordById(recordId: string, { raw = false } = {}): Promise<NavigatorRecord | null> {
   let record: NavigatorRecord | null;
   if (isSupabaseEnabled()) {
     const supabase = getSupabaseAdmin();
@@ -436,7 +436,7 @@ export async function getNavigatorRecordById(recordId: string): Promise<Navigato
   } else {
     record = getStore().find((item) => item.id === recordId) ?? null;
   }
-  if (!record) return null;
+  if (!record || raw) return record;
   return {
     ...record,
     answers: (record.quantitativeWorkflow || record.qualitativeWorkflow) ? record.answers : normalizeLegacyAnswers(record.answers || {}, record.kind),
@@ -789,6 +789,7 @@ export async function saveGoalWorkflowRecord(
   existing: NavigatorRecord | null,
   record: NavigatorRecord,
   actor: AuditActor,
+  reviewOperation?: "approve" | "reject",
 ): Promise<boolean> {
   if (isSupabaseEnabled()) {
     const supabase = getSupabaseAdmin();
@@ -818,7 +819,7 @@ export async function saveGoalWorkflowRecord(
         throw new Error(error.message);
       }
       await writeAuditLog(supabase, {
-        entityId: record.id, operation: before ? "update" : "create", beforeData: before, afterData: saved, actor,
+        entityId: record.id, operation: reviewOperation ?? (before ? "update" : "create"), beforeData: before, afterData: saved, actor,
       });
       return true;
     } finally {

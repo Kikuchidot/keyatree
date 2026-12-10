@@ -1,4 +1,7 @@
 import Link from "next/link";
+import LegacyGoalReview from "../_components/LegacyGoalReview";
+import { isLegacyGoalPending } from "@/lib/legacyGoalReview";
+import { getGoalWorkflow } from "@/lib/quantitativeGoalWorkflow";
 import GoalWorkflowEditor from "@/components/goal-navigator/GoalWorkflowEditor";
 import { getServerSession } from "@/lib/goalNavigatorStore";
 import { getGoalEditor } from "@/lib/goalWorkflowService";
@@ -84,7 +87,14 @@ export default async function GoalNavigatorApprovalDetailPage({
           </div>
         </div>
 
-        {loaded && loaded.ok ? <GoalWorkflowEditor initialView={loaded.view} /> : <p>シートを読み込めませんでした。</p>}
+        {result.canApprove && isLegacyGoalPending(record) && (
+          <section aria-label="旧形式シートの承認" className="rounded-2xl border bg-white p-4 shadow-sm">
+            <p className="text-sm font-bold text-gray-700">提出済み（旧形式）</p>
+            <LegacyGoalReview recordId={record.id} revision={record.updatedAt} />
+          </section>
+        )}
+
+        {loaded && loaded.ok ? <GoalWorkflowEditor key={getGoalWorkflow(record) ? record.id : `${record.id}:${record.updatedAt}`} initialView={loaded.view} /> : <p>シートを読み込めませんでした。</p>}
 
         <div id="goal-history" className="space-y-5">
           {(record.kind === "quantitative" || Boolean(record.itemComments?.length)) && <ItemCommentPanel
