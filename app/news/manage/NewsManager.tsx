@@ -6,7 +6,7 @@ import { newsDate, type NewsEntry, type NewsInput } from "@/lib/news";
 
 const endpoint = "/api/news/manage";
 const field = "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900";
-const button = "rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium enabled:hover:bg-gray-50 disabled:opacity-50";
+const button = "max-[768px]:min-h-11 whitespace-nowrap rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium enabled:hover:bg-gray-50 disabled:opacity-50";
 
 function blank(): NewsInput {
   return { title: "", body: "", date: newsDate(), category: "社内通知", published: true, startsOn: "", endsOn: "" };
@@ -79,9 +79,9 @@ export default function NewsManager() {
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-gray-600">掲載日の新しい順に表示します。同じ日は、作成・更新が新しいものが先です。公開期間は日本時間で、終了日を含みます。</p>
-        <button type="button" className="whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy || !items} onClick={() => start()}>＋ NEWSを追加</button>
+        <button type="button" className="max-[768px]:min-h-11 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy || !items} onClick={() => start()}>＋ NEWSを追加</button>
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
@@ -99,7 +99,7 @@ export default function NewsManager() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.published} onChange={(e) => setDraft({ ...draft, published: e.target.checked })} />公開する（保存後に反映）</label>
           </fieldset>
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">保存</button>
+            <button type="submit" disabled={busy} className="max-[768px]:min-h-11 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">保存</button>
             <button type="button" className={button} disabled={busy} onClick={() => setDraft(null)}>キャンセル</button>
           </div>
         </form>
@@ -113,8 +113,9 @@ export default function NewsManager() {
             <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-gray-600">
-                  <span className={`rounded-full px-2 py-0.5 font-semibold ${status === "非公開" ? "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300" : status === "公開中" ? "bg-emerald-100 text-emerald-900" : "bg-gray-100 text-gray-700"}`}>{status}</span>
-                  <span>{item.category} · {item.date}</span>
+                  <span className={`whitespace-nowrap rounded-full px-2 py-0.5 font-semibold ${status === "非公開" ? "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300" : status === "公開中" ? "bg-emerald-100 text-emerald-900" : "bg-gray-100 text-gray-700"}`}>{status}</span>
+                  <span className="[overflow-wrap:anywhere]">{item.category}</span>
+                  <time className="whitespace-nowrap" dateTime={item.date}>{item.date}</time>
                 </div>
                 <h2 className="mt-1 break-words text-sm font-bold text-gray-900">{item.title}</h2>
                 <p className="mt-1 line-clamp-1 text-xs text-gray-600">{item.body}</p>

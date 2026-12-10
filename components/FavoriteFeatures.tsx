@@ -96,7 +96,7 @@ export function FavoriteMenuBar() {
       <div className="mx-auto flex max-w-5xl items-center gap-2 px-2 sm:px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-2">
           {data.ids.length === 0 ? (
-            <Link href="/features" className="py-1 text-xs font-semibold text-emerald-800 hover:underline">
+            <Link href="/features" className="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center py-1 text-xs font-semibold text-emerald-800 hover:underline">
               機能一覧から☆でお気に入り追加
             </Link>
           ) : data.ids.map((id) => {
@@ -108,14 +108,14 @@ export function FavoriteMenuBar() {
                 href={feature.href}
                 aria-current={active === id ? (pathname === feature.href ? "page" : "location") : undefined}
                 {...(feature.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-bold transition ${active === id ? "border-emerald-700 bg-emerald-700 text-white" : "border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-100"}`}
+                className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center text-xs font-bold transition ${active === id ? "border-emerald-700 bg-emerald-700 text-white" : "border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-100"}`}
               >
                 {feature.title}
               </Link>
             );
           })}
         </div>
-        <Link href={editLink} className="shrink-0 rounded-lg px-2 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100" aria-label="お気に入りを編集">
+        <Link href={editLink} className="shrink-0 rounded-lg px-2 py-2 max-sm:inline-flex max-sm:min-w-11 max-sm:min-h-11 max-sm:items-center max-sm:justify-center text-xs font-bold text-emerald-800 hover:bg-emerald-100" aria-label="お気に入りを編集">
           編集
         </Link>
       </div>

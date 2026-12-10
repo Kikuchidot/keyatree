@@ -134,7 +134,7 @@ export default function HeaderNotificationBell({ accountId }: { accountId: strin
     <div ref={root} className="shrink-0 sm:relative">
       <button ref={trigger} type="button" onClick={() => { if (!open) load(); setOpen(!open); }}
         aria-label={`通知（未読${unread}件）`} aria-expanded={open} aria-controls={open ? panelId : undefined}
-        className="relative whitespace-nowrap rounded-full border border-gray-200 px-2.5 py-1.5 text-xs font-bold text-gray-600 hover:text-emerald-600 sm:px-3">
+        className="relative whitespace-nowrap rounded-full border border-gray-200 px-2.5 py-1.5 text-xs font-bold text-gray-600 hover:text-emerald-600 max-sm:min-h-11 max-sm:min-w-11 sm:px-3">
         通知
         {badge && <span data-testid="notification-badge" aria-hidden="true" className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] text-white">{badge}</span>}
       </button>

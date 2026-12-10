@@ -1,0 +1,184 @@
+@media (max-width: 768px) {
+  .table, .table tbody {
+    display: block;
+  }
+
+  .table thead, .table .grip {
+    display: none;
+  }
+
+  .table tbody {
+    display: grid;
+    gap: .75rem;
+    padding: .75rem;
+    background: var(--color-gray-50);
+  }
+
+  .table tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    padding: .5rem .625rem;
+    border: 1px solid var(--color-gray-200);
+    border-radius: .75rem;
+    background: var(--color-white);
+  }
+
+  .table tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: .375rem 0;
+  }
+
+  .table .person, .table .approver, .table .empty {
+    grid-column: 1 / -1;
+  }
+
+  .table .person > div, .table .approver > div:first-of-type > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .375rem;
+    min-width: 0;
+  }
+
+  .table .identity {
+    display: flex;
+    flex: 1 1 8rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .375rem;
+    min-width: 0;
+  }
+
+  .table .name {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .table .approver {
+    border-top: 1px solid var(--color-gray-100);
+  }
+
+  .table .approver > div:first-of-type {
+    margin-bottom: .25rem;
+  }
+
+  .table .approver select {
+    max-width: none;
+    font-size: 16px;
+  }
+
+  .table .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .375rem;
+  }
+
+  .table .review {
+    display: contents;
+  }
+
+  .table .review > div {
+    margin: 0;
+  }
+
+  .table .review form {
+    flex: 1 0 100%;
+  }
+
+  .table .target {
+    justify-self: end;
+  }
+
+  .table button, .table select, .table a {
+    min-width: 44px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .table a {
+    display: inline-flex;
+    align-items: center;
+    padding-inline: .25rem;
+  }
+}
+
+.editAssignees {
+  display: none;
+}
+
+.attention {
+  box-shadow: inset 3px 0 var(--color-emerald-500);
+}
+
+.attentionBadge {
+  border-radius: 999px;
+  padding: .125rem .5rem;
+  background: var(--color-emerald-50);
+  color: var(--color-emerald-800);
+  font-size: .625rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nextAction {
+  display: inline-flex;
+  align-items: center;
+  border-radius: .5rem;
+  padding: .25rem .5rem;
+  background: var(--color-emerald-700);
+  color: white;
+  font-size: .75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .table tbody > tr.attention {
+    border-color: var(--color-emerald-300);
+    box-shadow: inset 3px 0 var(--color-emerald-500);
+  }
+
+  .table tbody > tr > td.actions {
+    display: flex;
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--color-gray-100);
+  }
+
+  .table .approver select.collapsed {
+    display: none;
+  }
+
+  .table .editAssignees {
+    display: inline-flex;
+    align-items: center;
+    padding-inline: .25rem;
+    color: var(--color-gray-600);
+    font-size: .75rem;
+    font-weight: 700;
+  }
+
+  .table .actions > a:not(.nextAction), .table .editAssignees {
+    order: 1;
+  }
+
+  .table .actions form, .table .actions [role="alert"] {
+    order: 2;
+    width: 100%;
+  }
+
+  .table tbody > tr > td.target {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding-top: 0;
+  }
+
+  .table .actions a.nextAction {
+    padding-inline: .75rem;
+  }
+}

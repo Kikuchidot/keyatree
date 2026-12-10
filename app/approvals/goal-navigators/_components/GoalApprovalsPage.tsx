@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "../../GoalRoster.module.css";
+
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import LegacyGoalReview from "./LegacyGoalReview";
@@ -59,7 +61,7 @@ const APPROVE_STATUS: Record<RecordStatus | "none", { label: string; cls: string
 
 function StatusBadge({ info }: { info: { label: string; cls: string } }) {
   return (
-    <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${info.cls}`}>
+    <span className={`inline-block whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full ${info.cls}`}>
       {info.label}
     </span>
   );
@@ -68,7 +70,7 @@ function StatusBadge({ info }: { info: { label: string; cls: string } }) {
 function Avatar({ staff, size = "w-9 h-9" }: { staff?: StaffLite; size?: string }) {
   if (!staff) {
     return (
-      <div className={`${size} rounded-full bg-gray-100 text-gray-400 flex items-center justify-center text-xs font-black`}>
+      <div className={`${size} shrink-0 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center text-xs font-black`}>
         ？
       </div>
     );
@@ -80,12 +82,12 @@ function Avatar({ staff, size = "w-9 h-9" }: { staff?: StaffLite; size?: string 
         src={staff.photo}
         alt={staff.name}
         draggable={false}
-        className={`${size} rounded-full object-cover border border-gray-200`}
+        className={`${size} shrink-0 rounded-full object-cover border border-gray-200`}
       />
     );
   }
   return (
-    <div className={`${size} rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-black`}>
+    <div className={`${size} shrink-0 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-black`}>
       {staff.name.slice(0, 1)}
     </div>
   );
@@ -118,6 +120,7 @@ export default function GoalApprovalsPage({
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [expandedAssignees, setExpandedAssignees] = useState<Set<string>>(() => new Set());
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -338,20 +341,20 @@ export default function GoalApprovalsPage({
                 type="month"
                 value={period}
                 onChange={(e) => setPeriod(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className="min-h-11 border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-400"
               />
             </div>
             <div>
               <label className="block text-[11px] font-bold text-gray-500 mb-1">
                 提出ファイル
               </label>
-              <div className="flex rounded-lg overflow-hidden border border-gray-300">
+              <div className="flex flex-wrap rounded-lg overflow-hidden border border-gray-300">
                 {(Object.keys(KIND_LABEL) as NavigatorKind[]).map((k) => (
                   <button
                     key={k}
                     type="button"
                     onClick={() => setKind(k)}
-                    className={`px-4 py-2 text-sm font-bold transition-colors ${
+                    className={`min-h-11 whitespace-nowrap px-3 py-2 text-xs min-[769px]:px-4 min-[769px]:text-sm font-bold transition-colors ${
                       kind === k
                         ? "bg-emerald-600 text-white"
                         : "bg-white text-gray-600 hover:bg-gray-50"
@@ -379,7 +382,7 @@ export default function GoalApprovalsPage({
           <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-black text-gray-800">対象者一覧</h2>
             {isAdmin ? (
-              <span className="text-[11px] text-gray-400 font-medium">
+              <span className="hidden text-[11px] text-gray-400 font-medium min-[769px]:inline">
                 行をドラッグして並び替えできます
               </span>
             ) : null}
@@ -389,7 +392,7 @@ export default function GoalApprovalsPage({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="名前・所属チームで検索"
-              className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm w-56 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+              className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm min-h-11 w-56 max-w-full focus:outline-none focus:ring-2 focus:ring-emerald-400"
             />
             <span className="text-xs text-gray-500 font-bold whitespace-nowrap">
               {loading
@@ -399,17 +402,17 @@ export default function GoalApprovalsPage({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50 text-left text-[11px] text-gray-500">
-                  <th className="px-5 py-3 font-bold">設定者</th>
-                  <th className="px-4 py-3 font-bold">一次承認者</th>
-                  <th className="px-4 py-3 font-bold">二次承認者</th>
-                  <th className="px-4 py-3 font-bold">提出状況</th>
-                  {isAdmin ? <th className="px-4 py-3 font-bold w-20">対象</th> : null}
+            <table role="table" className={`${styles.table} w-full text-sm min-[769px]:min-w-max`}>
+              <thead role="rowgroup">
+                <tr role="row" className="bg-gray-50 text-left text-[11px] text-gray-500">
+                  <th role="columnheader" className="px-5 py-3 font-bold">設定者</th>
+                  <th role="columnheader" className="px-4 py-3 font-bold">一次承認者</th>
+                  <th role="columnheader" className="px-4 py-3 font-bold">二次承認者</th>
+                  <th role="columnheader" className="px-4 py-3 font-bold">提出状況</th>
+                  {isAdmin ? <th role="columnheader" className="px-4 py-3 font-bold w-20">対象</th> : null}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody role="rowgroup" className="min-[769px]:divide-y min-[769px]:divide-gray-100">
                 {visibleStaff.map((s) => {
                   const row = rows[s.id] || {
                     primaryId: "",
@@ -419,6 +422,7 @@ export default function GoalApprovalsPage({
                   };
                   const isTarget = !excluded.has(s.id);
                   const pos = order.indexOf(s.id);
+                  const assigneesExpanded = expandedAssignees.has(s.id);
                   const isDragging = dragId === s.id;
                   const isDragOver = dragOverId === s.id && dragId !== s.id;
                   const rec = records[s.id];
@@ -427,10 +431,14 @@ export default function GoalApprovalsPage({
                   const secondary = row.secondaryId ? staffById.get(row.secondaryId) : undefined;
                   const secondaryApplicable = needsSecondary(period);
                   const primaryState = rec?.stage === "primary" ? "submitted" : rec?.stage === "secondary" || rec?.stage === "complete" ? "approved" : "none";
+                  const needsMyReview = !loading && Boolean(rec?.legacyReviewRevision ||
+                    (myEmployeeId && ((rec?.stage === "primary" && row.primaryId === myEmployeeId) ||
+                      (rec?.stage === "secondary" && row.secondaryId === myEmployeeId))));
                   const secondaryState = rec?.stage === "secondary" ? "submitted" : rec?.stage === "complete" ? "approved" : "none";
                   return (
                     <tr
                       key={s.id}
+                      role="row"
                       draggable={isAdmin}
                       onDragStart={(e) => {
                         if (!isAdmin) return;
@@ -466,13 +474,14 @@ export default function GoalApprovalsPage({
                         if (dropped) moveTo(dropped, s.id);
                       }}
                       className={[
+                        needsMyReview ? styles.attention : "",
                         isAdmin ? "cursor-grab active:cursor-grabbing" : "",
                         isDragging ? "opacity-40" : "",
                         isDragOver ? "border-t-2 border-t-emerald-500" : "",
                         isTarget ? "hover:bg-gray-50/60" : "bg-gray-50/80 opacity-60",
                       ].join(" ")}
                     >
-                      <td className="px-5 py-3">
+                      <td role="cell" className={`${styles.person} px-5 py-3`}>
                         <div className="flex items-center gap-2">
                           {isAdmin ? (
                             <div className="flex gap-0.5">
@@ -497,35 +506,26 @@ export default function GoalApprovalsPage({
                             </div>
                           ) : null}
                           {isAdmin ? (
-                            <span className="text-gray-300 select-none" aria-hidden="true">
+                            <span className={`${styles.grip} text-gray-300 select-none`} aria-hidden="true">
                               ⠿
                             </span>
                           ) : null}
                           <Avatar staff={s} />
-                          <div>
-                            <div className="font-bold text-gray-800">{s.name}</div>
-                            <div className="flex items-center gap-1.5 mt-0.5">
+                          <div className={styles.identity}>
+                            <div title={s.name} className={`${styles.name} font-bold text-gray-800`}>{s.name}</div>
+                            <div className="flex flex-wrap items-center gap-1.5 min-[769px]:mt-0.5">
                               <StatusBadge info={rec?.stageLabel ? { ...SUBMIT_STATUS[recStatus], label: rec.stageLabel } : SUBMIT_STATUS[recStatus]} />
-                              {rec ? (
-                                <Link
-                                  href={`/approvals/goal-navigators/${rec.recordId}`}
-                                  className="text-[10px] font-bold text-emerald-600 hover:underline"
-                                >
-                                  シートを開く
-                                </Link>
-                              ) : null}
+                              {needsMyReview && <span className={styles.attentionBadge}>要対応</span>}
                             </div>
-                            {!loading && rec?.legacyReviewRevision && (
-                              <LegacyGoalReview key={rec.recordId} recordId={rec.recordId} revision={rec.legacyReviewRevision} onReviewed={() => load(period, kind)} />
-                            )}
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td role="cell" className={`${styles.approver} px-4 py-3`}>
+                        <p className="mb-1 text-xs font-bold text-gray-500 min-[769px]:hidden">一次承認者</p>
                         <div className="flex items-center gap-2 mb-1.5">
                           <Avatar staff={primary} size="w-7 h-7" />
                           <div>
-                            <div className="text-xs font-bold text-gray-700">
+                            <div className={`${styles.name} text-xs font-bold text-gray-700`}>
                               {primary ? primary.name : "未設定"}
                             </div>
                             <StatusBadge
@@ -535,10 +535,11 @@ export default function GoalApprovalsPage({
                         </div>
                         {isAdmin ? (
                           <select
+                            aria-label={`一次承認者：${s.name}`}
                             value={row.primaryId}
                             onChange={(e) => handleChange(s.id, "primaryId", e.target.value)}
                             disabled={loading || row.saving || !isTarget}
-                            className="w-full max-w-[220px] border border-gray-200 rounded-md px-2 py-1 text-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-50"
+                            className={`${assigneesExpanded ? "" : styles.collapsed} w-full max-w-[220px] border border-gray-200 rounded-md px-2 py-1 text-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-50`}
                           >
                             <option value="">未設定</option>
                             {staffOptions
@@ -554,11 +555,12 @@ export default function GoalApprovalsPage({
                           <div className="text-[10px] font-bold text-rose-600 mt-1">{row.error}</div>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3">
+                      <td role="cell" className={`${styles.approver} px-4 py-3`}>
+                        <p className="mb-1 text-xs font-bold text-gray-500 min-[769px]:hidden">二次承認者</p>
                         <div className="flex items-center gap-2 mb-1.5">
                           <Avatar staff={secondary} size="w-7 h-7" />
                           <div>
-                            <div className="text-xs font-bold text-gray-700">
+                            <div className={`${styles.name} text-xs font-bold text-gray-700`}>
                               {!secondaryApplicable ? "対象外" : secondary ? secondary.name : "未設定"}
                             </div>
                             <StatusBadge
@@ -572,10 +574,11 @@ export default function GoalApprovalsPage({
                         </div>
                         {isAdmin && secondaryApplicable ? (
                           <select
+                            aria-label={`二次承認者：${s.name}`}
                             value={row.secondaryId}
                             onChange={(e) => handleChange(s.id, "secondaryId", e.target.value)}
                             disabled={loading || row.saving || !row.primaryId || !isTarget}
-                            className="w-full max-w-[220px] border border-gray-200 rounded-md px-2 py-1 text-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-50"
+                            className={`${assigneesExpanded ? "" : styles.collapsed} w-full max-w-[220px] border border-gray-200 rounded-md px-2 py-1 text-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-50`}
                           >
                             <option value="">なし（後から追加可）</option>
                             {staffOptions
@@ -588,15 +591,31 @@ export default function GoalApprovalsPage({
                           </select>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3">
+                      <td role="cell" className={`${styles.actions} px-4 py-3`}>
+                        {rec && (
+                          <Link className="text-xs font-bold text-emerald-700 underline min-[769px]:mr-2" href={`/approvals/goal-navigators/${rec.recordId}`}>
+                            シートを開く
+                          </Link>
+                        )}
                         {rec ? (
-                          <Link className="text-xs font-bold text-emerald-700 underline" href={`/approvals/goal-navigators/${rec.recordId}`}>
+                          <Link className={needsMyReview && rec.stage ? styles.nextAction : "whitespace-nowrap text-xs font-bold text-emerald-700 underline"} href={`/approvals/goal-navigators/${rec.recordId}`}>
                             {rec.stage === "primary" && myEmployeeId && row.primaryId === myEmployeeId ? "一次承認へ" : rec.stage === "secondary" && myEmployeeId && row.secondaryId === myEmployeeId ? "二次承認へ" : "詳細"}
                           </Link>
                         ) : <StatusBadge info={APPROVE_STATUS[recStatus]} />}
+                        {isAdmin && <button type="button" className={styles.editAssignees} aria-expanded={assigneesExpanded}
+                            aria-label={`承認者変更：${s.name}`}
+                            onClick={() => setExpandedAssignees((current) => {
+                              const next = new Set(current);
+                              if (next.has(s.id)) next.delete(s.id);
+                              else next.add(s.id);
+                              return next;
+                            })}>{assigneesExpanded ? "変更欄を閉じる" : "承認者変更"}</button>}
+                        {!loading && rec?.legacyReviewRevision && (
+                          <LegacyGoalReview key={rec.recordId} recordId={rec.recordId} revision={rec.legacyReviewRevision} className={styles.review} onReviewed={() => load(period, kind)} />
+                        )}
                       </td>
                       {isAdmin ? (
-                        <td className="px-4 py-3">
+                        <td role="cell" className={`${styles.target} px-4 py-3`}>
                           <button
                             type="button"
                             onClick={() => toggleTarget(s.id)}
@@ -615,8 +634,8 @@ export default function GoalApprovalsPage({
                   );
                 })}
                 {!loading && visibleStaff.length === 0 ? (
-                  <tr>
-                    <td colSpan={isAdmin ? 5 : 4} className="px-5 py-8 text-center text-sm text-gray-400">
+                  <tr role="row">
+                    <td role="cell" colSpan={isAdmin ? 5 : 4} className={`${styles.empty} px-5 py-8 text-center text-sm text-gray-400`}>
                       該当する提出者がいません
                     </td>
                   </tr>

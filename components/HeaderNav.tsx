@@ -97,12 +97,12 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
 
   return (
     <header className="bg-white border-b sticky top-0 z-10 shadow-sm">
-      <div className="max-w-5xl mx-auto px-2 sm:px-4 h-14 flex items-center gap-2 sm:gap-3">
+      <div className="max-w-5xl mx-auto px-2 sm:px-4 h-14 flex items-center gap-1 sm:gap-3">
         {/* 戻る */}
         {canGoBack && (
           <button
             onClick={handleBack}
-            className="flex items-center gap-1 text-xs font-bold text-gray-600 hover:text-emerald-600 border border-gray-200 hover:border-emerald-300 rounded-full pl-2 pr-3 py-1.5 transition flex-shrink-0"
+            className="flex items-center gap-1 text-xs font-bold text-gray-600 hover:text-emerald-600 border border-gray-200 hover:border-emerald-300 rounded-full pl-2 pr-3 py-1.5 transition flex-shrink-0 max-sm:min-h-11 max-sm:min-w-11 max-sm:pr-2 whitespace-nowrap"
             aria-label="一つ前に戻る"
           >
             <span className="text-sm leading-none">‹</span>
@@ -110,32 +110,32 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
           </button>
         )}
         {/* ロゴ */}
-        <Link href="/employees" aria-label="K.AI" className="w-7 h-7 rounded-lg bg-emerald-500 flex items-center justify-center flex-shrink-0">
+        <Link href="/employees" aria-label="K.AI" className="w-7 h-7 max-sm:size-11 rounded-lg bg-emerald-500 flex items-center justify-center flex-shrink-0">
           <span className="text-white text-xs font-bold">K</span>
         </Link>
         <Link href="/employees" className="hidden sm:block font-bold text-gray-800 text-sm hover:text-emerald-600 transition">K.AI</Link>
 
         {currentLabel && (
           <>
-            <span className="text-gray-300 mx-1">›</span>
-            <span className="text-gray-700 text-sm font-medium">{currentLabel}</span>
+            <span className="hidden text-gray-300 mx-1 sm:inline">›</span>
+            <span className="hidden text-gray-700 text-sm font-medium sm:inline">{currentLabel}</span>
           </>
         )}
 
         {/* 右側 */}
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           {session && <HeaderNotificationBell key={session.id || session.email} accountId={session.id || session.email} />}
           {session?.employeeId && (
             <Link
               href="/mypage"
-              className="text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-full px-3 py-1.5 transition"
+              className="text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 rounded-full px-3 py-1.5 transition whitespace-nowrap max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:px-2"
             >
               マイページ
             </Link>
           )}
           <Link
             href="/features"
-            className="text-xs font-bold text-gray-600 hover:text-emerald-600 border border-gray-200 hover:border-emerald-300 rounded-full px-3 py-1.5 transition"
+            className="text-xs font-bold text-gray-600 hover:text-emerald-600 border border-gray-200 hover:border-emerald-300 rounded-full px-3 py-1.5 transition whitespace-nowrap max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:px-2"
           >
             機能一覧
           </Link>
@@ -143,7 +143,8 @@ export default function HeaderNav({ currentLabel, extraRight }: { currentLabel?:
           {session ? (
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="flex items-center gap-2 hover:bg-gray-50 rounded-xl px-3 py-1.5 transition"
+              aria-label="アカウントメニュー"
+              className="flex items-center gap-2 hover:bg-gray-50 rounded-xl px-3 py-1.5 transition max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center max-sm:gap-0.5 max-sm:px-1"
             >
               <div className="relative flex-shrink-0">
                 <div className="w-7 h-7 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center">

@@ -13,7 +13,7 @@ const statusText = {
   removed: "削除済み",
 };
 const dateTime = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", dateStyle: "medium", timeStyle: "short" });
-const buttonStyle = "rounded-lg border px-3 py-2 text-sm font-bold hover:bg-gray-50 disabled:opacity-50";
+const buttonStyle = "max-[768px]:min-h-11 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-bold hover:bg-gray-50 disabled:opacity-50";
 const cardStyle = "space-y-3 rounded-xl border bg-gray-50 p-4";
 
 function displayTime(value: string) {
@@ -93,7 +93,7 @@ export function MvgSentHistory({ version }: { version: number }) {
           {rows.map((vote) => <li key={vote.id} className={cardStyle}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-bold [overflow-wrap:anywhere]">{vote.toEmployeeName} さんへ</p>
-              <span className="rounded-full bg-white px-2 py-1 text-xs font-bold">{statusText[vote.status]}</span>
+              <span className="whitespace-nowrap rounded-full bg-white px-2 py-1 text-xs font-bold">{statusText[vote.status]}</span>
             </div>
             <p className="text-xs text-gray-600">{vote.period}年度 ・ {vote.submittedAt ? displayTime(vote.submittedAt) : vote.votedAt}</p>
             <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">{vote.message}</p>
@@ -152,7 +152,7 @@ export function MvgRemovalRequests({ version, onReviewed }: { version: number; o
         {rows.map((row) => <li key={row.voteId} className={cardStyle}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="font-bold [overflow-wrap:anywhere]">申請者：{row.applicant}</p>
-            <span className="rounded-full bg-white px-2 py-1 text-xs font-bold">{statusText[row.status]}</span>
+            <span className="whitespace-nowrap rounded-full bg-white px-2 py-1 text-xs font-bold">{statusText[row.status]}</span>
           </div>
           <p className="text-xs text-gray-600">申請：{displayTime(row.requestedAt)}{row.resolvedAt ? ` ・ 審査：${displayTime(row.resolvedAt)}` : ""}</p>
           <p className="text-sm font-semibold [overflow-wrap:anywhere]">対象投票：{row.recipient} さんへ（{row.votedAt}）</p>

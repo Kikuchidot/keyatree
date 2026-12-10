@@ -5,9 +5,10 @@ import { reviewLegacyNavigatorAction } from "@/lib/goalNavigatorActions";
 
 const button = "min-h-9 rounded-lg border px-2.5 py-1 text-xs font-bold disabled:opacity-50";
 
-export default function LegacyGoalReview({ recordId, revision, onReviewed }: {
+export default function LegacyGoalReview({ recordId, revision, className, onReviewed }: {
   recordId: string;
   revision: string;
+  className?: string;
   onReviewed?: () => void;
 }) {
   const [returning, setReturning] = useState(false);
@@ -33,7 +34,7 @@ export default function LegacyGoalReview({ recordId, revision, onReviewed }: {
   if (done) return <p role="status" className="mt-2 text-xs font-bold text-emerald-700">{done}</p>;
 
   return (
-    <div className="mt-2 max-w-xs space-y-1.5" aria-busy={pending}>
+    <div className={`mt-2 max-w-xs space-y-1.5 ${className ?? ""}`} aria-busy={pending}>
       <div className="flex flex-wrap gap-1.5">
         <button type="button" disabled={pending || returning} className={`${button} border-emerald-700 bg-emerald-700 text-white`}
           onClick={() => { if (window.confirm("この旧形式シートを承認しますか？")) review("approve"); }}>承認</button>
